@@ -35,11 +35,11 @@ Every model makes a trade-off.
 
 | Family | What it does | Real-time? | Typical use |
 |---|---|---|---|
-| **Classical** (Wiener, SpecSub) | Subtracts estimated noise spectrum mathematically | ✅ Yes | Stationary noise, no GPU, deterministic |
-| **CNN / U-Net** (Demucs, Wave-U-Net) | Compresses audio through a bottleneck, learns to keep speech and drop noise | ✅ Yes | Waveform-domain, general enhancement |
-| **Hybrid CNN+Transformer** (DeepFilterNet, Silero, HT-Demucs) | CNN for local patterns, attention for global context | ✅ Yes (< 20 ms) | Current practical sweet spot |
-| **Pure Transformer** (MANNER, GaNet, SepFormer) | Attends to the whole clip to understand context | ⚠️ Near real-time | Complex or non-stationary noise |
-| **Diffusion** (SGMSE+, DiffWave) | Iteratively generates the clean signal from scratch | ❌ No (30–50 steps) | Best perceptual quality, post-processing |
+| **Classical** (Wiener, SpecSub) | Subtracts estimated noise spectrum mathematically | Yes | Stationary noise, no GPU, deterministic |
+| **CNN / U-Net** (Demucs, Wave-U-Net) | Compresses audio through a bottleneck, learns to keep speech and drop noise | Yes | Waveform-domain, general enhancement |
+| **Hybrid CNN+Transformer** (DeepFilterNet, Silero, HT-Demucs) | CNN for local patterns, attention for global context | Yes (< 20 ms) | Current practical sweet spot |
+| **Pure Transformer** (MANNER, GaNet, SepFormer) | Attends to the whole clip to understand context | ~ Near real-time | Complex or non-stationary noise |
+| **Diffusion** (SGMSE+, DiffWave) | Iteratively generates the clean signal from scratch | No (30–50 steps) | Best perceptual quality, post-processing |
 
 ---
 

@@ -24,7 +24,7 @@ Foundational techniques for low-latency, low-compute environments. No GPU requir
 
 ## 2. Neural Approaches
 
-### 🏗️ CNN / U-Net — Local Feature Extraction
+### CNN / U-Net — Local Feature Extraction
 
 **How it works**: Convolutional layers extract hierarchical features (pitch, timbre, local transients). The U-Net encoder-decoder structure compresses the signal through a bottleneck, forcing the network to learn what is speech vs noise, then upsamples back to full resolution. Operates on the raw waveform (1D) or spectrogram (2D).
 
@@ -38,7 +38,7 @@ Foundational techniques for low-latency, low-compute environments. No GPU requir
 
 ---
 
-### 🧠 Transformer-Based — Global Context & Attention
+### Transformer-Based — Global Context & Attention
 
 **How it works**: A transformer is a **discriminative** model — given noisy input X, it predicts clean output Y in one forward pass. Self-attention lets every frame attend to every other frame, capturing long-range dependencies that CNNs miss.
 
@@ -59,7 +59,7 @@ noisy audio ──▶ [Encoder] ──▶ [Self-Attention layers] ──▶ [Dec
 
 ---
 
-### 🌊 Diffusion Models — Iterative Refinement
+### Diffusion Models — Iterative Refinement
 
 **How it works**: A diffusion model is **generative** — it learns the *distribution* of clean signals, not a point estimate.
 
@@ -91,7 +91,7 @@ noisy speech ──▶ [denoise step 1] ──▶ [step 2] ──▶ ... ──�
 
 ---
 
-### 🎙️ SSL Backbones — Representation Power
+### SSL Backbones — Representation Power
 
 SSL models (WavLM, wav2vec 2.0) are **not denoisers** — they are encoders pre-trained on massive unlabelled audio that other models borrow from.
 
@@ -120,15 +120,15 @@ Combine CNN (local features, speed) and Transformer (global context, quality) in
 
 | Library | Architecture | Real-time? | Notes |
 |---|---|---|---|
-| **noisereduce** | Classical (spectral) | ✅ | No GPU; stationary noise reduction |
-| **RNNoise** | RNN | ✅ | Mozilla/Xiph; used in Firefox, Chrome, WebRTC; showing its age |
-| **DTLN** | Dual-signal LSTM | ✅ | Research baseline; good real-time performance |
-| **Silero** | CNN+Transformer | ✅ | Small footprint, easy deploy; outputs 32 kHz |
-| **DeepFilterNet** | CNN+Transformer hybrid | ✅ | Best open-source real-time option; pip-installable |
-| **ClearerVoice-Studio** | MossFormer2 (SSL Transformer) | ⚠️ | SOTA on DNS benchmarks (2024); pip-installable; closest to WavLM-era quality without diffusion overhead |
-| **SpeechBrain — SepFormer** | Transformer | ⚠️ | Pretrained on DNS4/WHAM; `speechbrain/sepformer-dns4-16k-enhancement` |
-| **SpeechBrain — SGMSE+** | Diffusion (score SDE) | ❌ | Best perceptual quality; `speechbrain/sgmse-voicebank` |
-| **NVIDIA Maxine** | Closed (production ceiling) | ✅ | Native C SDK; used by Zoom, Teams, Broadcast — follow-up project |
+| **noisereduce** | Classical (spectral) | Yes | No GPU; stationary noise reduction |
+| **RNNoise** | RNN | Yes | Mozilla/Xiph; used in Firefox, Chrome, WebRTC; showing its age |
+| **DTLN** | Dual-signal LSTM | Yes | Research baseline; good real-time performance |
+| **Silero** | CNN+Transformer | Yes | Small footprint, easy deploy; outputs 32 kHz |
+| **DeepFilterNet** | CNN+Transformer hybrid | Yes | Best open-source real-time option; pip-installable |
+| **ClearerVoice-Studio** | MossFormer2 (SSL Transformer) | ~ | SOTA on DNS benchmarks (2024); pip-installable; closest to WavLM-era quality without diffusion overhead |
+| **SpeechBrain — SepFormer** | Transformer | ~ | Pretrained on DNS4/WHAM; `speechbrain/sepformer-dns4-16k-enhancement` |
+| **SpeechBrain — SGMSE+** | Diffusion (score SDE) | No | Best perceptual quality; `speechbrain/sgmse-voicebank` |
+| **NVIDIA Maxine** | Closed (production ceiling) | Yes | Native C SDK; used by Zoom, Teams, Broadcast — follow-up project |
 
 ---
 
