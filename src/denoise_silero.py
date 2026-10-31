@@ -11,6 +11,7 @@ Usage:
 Options:
     --suffix SUFFIX     Output filename suffix  (default: _silero)
     --out-dir DIR       Output directory        (default: same as input)
+    --device DEV        auto | cpu | cuda | mps (default: auto)
 """
 
 import argparse
@@ -18,21 +19,13 @@ from pathlib import Path
 
 import librosa
 import numpy as np
-import soundfile as sf
 import torch
 
-AUDIO_EXTS = {".wav", ".flac", ".mp3", ".ogg", ".m4a"}
+from denoise_common import (add_device_arg, pick_device, prepare_out_dir, resolve_inputs,
+                            write_outputs)
+
 LOAD_SR  = 16_000   # Silero model expects 16 kHz input
 WRITE_SR = 32_000   # Silero model outputs at 32 kHz (2× internal upsampling)
-
-
-def resolve_inputs(source: str) -> list[Path]:
-    p = Path(source)
-    if p.is_dir():
-        return sorted(f for f in p.iterdir() if f.suffix.lower() in AUDIO_EXTS)
-    if p.suffix.lower() == ".lst":
-        return [Path(line.strip()) for line in p.read_text().splitlines() if line.strip()]
-    return [p]
 
 
 def load_model():
@@ -59,9 +52,7 @@ def process_file(path: Path, out_dir: Path | None, suffix: str, model, device: s
 
     enhanced_np = enhanced.squeeze().cpu().numpy().astype(np.float32)
 
-    out_path = (out_dir or path.parent) / f"{path.stem}{suffix}.wav"
-    sf.write(str(out_path), enhanced_np, WRITE_SR)
-    print(f"  {path.name} -> {out_path.name}  ({WRITE_SR} Hz)")
+    print(f"  {path.name} -> {write_outputs(path, out_dir, suffix, enhanced_np, WRITE_SR)}")
 
 
 def main():
@@ -69,19 +60,18 @@ def main():
     parser.add_argument("source", help="Audio file, folder, or .lst file")
     parser.add_argument("--suffix", default="_silero")
     parser.add_argument("--out-dir", default=None)
+    add_device_arg(parser)
     args = parser.parse_args()
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = pick_device(args.device)
     print(f"Loading Silero model on {device}...")
     model, _ = load_model()
     model = model.to(device)
 
-    out_dir = Path(args.out_dir) if args.out_dir else None
-    if out_dir:
-        out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = prepare_out_dir(args.out_dir)
 
     inputs = resolve_inputs(args.source)
-    print(f"Silero denoise — processing {len(inputs)} file(s)...")
+    print(f"Silero denoise: processing {len(inputs)} file(s)...")
     for path in inputs:
         process_file(path, out_dir, args.suffix, model, device)
     print("Done.")

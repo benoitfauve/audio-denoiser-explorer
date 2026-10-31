@@ -12,6 +12,7 @@ Options:
     --suffix SUFFIX         Output filename suffix  (default: _deepfilternet)
     --out-dir DIR           Output directory        (default: same as input)
     --atten-lim DB          Noise attenuation limit in dB (default: 100)
+    --device DEV            auto | cpu | cuda | mps (default: auto)
 """
 
 import argparse
@@ -24,7 +25,7 @@ import soundfile as _sf
 import librosa as _librosa
 import torch
 
-# ── torchaudio 2.10 compatibility shim for DeepFilterNet 0.5.x ──────────────
+# ── torchaudio >= 2.10 compatibility shim for DeepFilterNet 0.5.x ───────────
 # df/io.py uses torchaudio.backend.common.AudioMetaData and torchaudio.info()
 # which were removed in torchaudio 2.1+.  We inject minimal stubs here before
 # importing df so the module load succeeds.
@@ -53,9 +54,7 @@ if not hasattr(_ta, "info"):
     def _ta_load(filepath, **kwargs):
         audio_np, sr = _librosa.load(str(filepath), sr=None, mono=False)
         if audio_np.ndim == 1:
-            audio_np = audio_np[None, :]  # (1, T)
-        else:
-            audio_np = audio_np  # librosa returns (C, T) already
+            audio_np = audio_np[None, :]  # (1, T); multi-channel is already (C, T)
         return torch.from_numpy(audio_np), sr
 
     _ta.load = _ta_load
@@ -69,20 +68,11 @@ if not hasattr(_ta, "info"):
 # ─────────────────────────────────────────────────────────────────────────────
 
 import numpy as np
-import soundfile as sf
 from df.enhance import enhance, init_df
-from df.io import load_audio, save_audio
+from df.io import load_audio
 
-AUDIO_EXTS = {".wav", ".flac", ".mp3", ".ogg", ".m4a"}
-
-
-def resolve_inputs(source: str) -> list[Path]:
-    p = Path(source)
-    if p.is_dir():
-        return sorted(f for f in p.iterdir() if f.suffix.lower() in AUDIO_EXTS)
-    if p.suffix.lower() == ".lst":
-        return [Path(line.strip()) for line in p.read_text().splitlines() if line.strip()]
-    return [p]
+from denoise_common import (add_device_arg, pick_device, prepare_out_dir, resolve_inputs,
+                            write_outputs)
 
 
 def process_file(path: Path, out_dir: Path | None, suffix: str,
@@ -94,10 +84,8 @@ def process_file(path: Path, out_dir: Path | None, suffix: str,
 
     # Save via soundfile — bypass df.io.save_audio which also uses ta
     enhanced_np = enhanced.squeeze().cpu().numpy().astype(np.float32)
-    out_path = (out_dir or path.parent) / f"{path.stem}{suffix}.wav"
-    sf.write(str(out_path), enhanced_np.T if enhanced_np.ndim == 2 else enhanced_np,
-             df_state.sr())
-    print(f"  {path.name} -> {out_path.name}  ({df_state.sr()} Hz)")
+    y = enhanced_np.T if enhanced_np.ndim == 2 else enhanced_np
+    print(f"  {path.name} -> {write_outputs(path, out_dir, suffix, y, df_state.sr())}")
 
 
 def main():
@@ -107,17 +95,25 @@ def main():
     parser.add_argument("--out-dir", default=None)
     parser.add_argument("--atten-lim", type=float, default=100.0,
                         help="Maximum noise attenuation in dB (default 100 = unlimited)")
+    add_device_arg(parser)
     args = parser.parse_args()
 
-    print("Loading DeepFilterNet model...")
+    # auto skips mps: small frame-by-frame GRU model, measured ~2x slower on
+    # the Apple GPU than on CPU (same output)
+    device = pick_device(args.device, auto_order=("cuda", "cpu"))
+    print(f"Loading DeepFilterNet model on {device}...")
     model, df_state, _ = init_df()
+    # df picks cuda or cpu by itself (df.utils.get_device); override it in every
+    # df module that imported it, so features and the model share our device
+    for mod in [m for name, m in sys.modules.items() if name.startswith("df")]:
+        if hasattr(mod, "get_device"):
+            mod.get_device = lambda: torch.device(device)
+    model = model.to(device)
 
-    out_dir = Path(args.out_dir) if args.out_dir else None
-    if out_dir:
-        out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = prepare_out_dir(args.out_dir)
 
     inputs = resolve_inputs(args.source)
-    print(f"DeepFilterNet — processing {len(inputs)} file(s)...")
+    print(f"DeepFilterNet: processing {len(inputs)} file(s)...")
     for path in inputs:
         process_file(path, out_dir, args.suffix, model, df_state, args.atten_lim)
     print("Done.")
