@@ -1,105 +1,82 @@
-# Neural Audio Denoising — Simple View
+# Neural Audio Denoising: Simple View
 
-A practitioner's map of the landscape. For technical depth and paper references see
-[soa-denoiser.md](soa-denoiser.md). For SSL pipeline roles see [ssl-roles.md](ssl-roles.md).
+Practitioner's map. Depth and papers: [review.md](review.md). SSL roles: [ssl-roles.md](ssl-roles.md).
 
----
-
-## The core trade-off
-
-Every denoising approach sits somewhere on two axes:
+## The trade-off
 
 ```
-                     HIGH QUALITY
-                          ▲
-                          │          Diffusion
-                          │         (SGMSE+)
-              Transformer │
-              (MANNER,    │
-               SepFormer) │
-                          │
-  CNN/Hybrid──────────────┼──────────────────────────▶  REAL-TIME CAPABLE
-  (DeepFilterNet,         │
-   Silero)                │
-                          │
-  Classical               │
-  (Wiener, SpecSub)       │
+  predicted   ▲
+  quality     │                                 Sidon, UniPASE  (generative, voice may drift)
+  (MOS)       │                       RE-USE    SGMSE+ (diffusion)
+              │            ClearVoice
+              │  DeepFilterNet3
+              │  Silero
+              │  Wiener, SpecSub
+              └────────────────────────────────────────────────▶ latency / compute
+                real time, CPU                       offline, GPU
 ```
 
-The top-left corner (real-time + perfect quality) does not exist yet.
-Every model makes a trade-off.
+There is a third axis: **fidelity** (same voice, same words). Generative models score high on MOS but lose there. Predictive models keep it.
 
----
+## Architecture: three independent choices
 
-## Five families, one sentence each
+Every neural denoiser is a combination of three choices. Reading a model = placing it on each.
 
-| Family | What it does | Real-time? | Typical use |
-|---|---|---|---|
-| **Classical** (Wiener, SpecSub) | Subtracts estimated noise spectrum mathematically | Yes | Stationary noise, no GPU, deterministic |
-| **CNN / U-Net** (Demucs, Wave-U-Net) | Compresses audio through a bottleneck, learns to keep speech and drop noise | Yes | Waveform-domain, general enhancement |
-| **Hybrid CNN+Transformer** (DeepFilterNet, Silero, HT-Demucs) | CNN for local patterns, attention for global context | Yes (< 20 ms) | Current practical sweet spot |
-| **Pure Transformer** (MANNER, GaNet, SepFormer) | Attends to the whole clip to understand context | ~ Near real-time | Complex or non-stationary noise |
-| **Diffusion** (SGMSE+, DiffWave) | Iteratively generates the clean signal from scratch | No (30–50 steps) | Best perceptual quality, post-processing |
+**1. What the network outputs**
+- **Gain / mask** on the noisy spectrum: a learned Wiener filter. Safe, cannot add what is missing.
+- **Clean signal** directly (spectrum or waveform): can fix phase and fill gaps, still a regression.
+- **Regenerated speech**: a generator (vocoder, diffusion) writes new audio. Best sound, can drift.
 
----
+**2. How it sees time** (the sequence core)
+- **CNN**: local window. Cheap.
+- **GRU / LSTM**: past context, frame by frame. Causal, streams.
+- **Attention**: whole clip at once. Strong, O(T²), hard to stream.
+- **Mamba (state space)**: whole clip, linear cost, has a recurrent form that can stream.
 
-## What SSL models (WavLM, wav2vec) actually are
+**3. Where SSL is** (see [ssl-roles.md](ssl-roles.md))
+- **None**: trained from scratch.
+- **Loss only**: SSL judges the output during training, gone at inference.
+- **Backbone**: the SSL encoder *is* the front of the model; a vocoder generates the audio.
 
-They are **not denoisers**. They are pre-trained "speech understanding" models that other denoisers borrow from.
+| Model | Output | Sequence core | SSL | Params |
+|---|---|---|---|---|
+| Wiener, SpecSub | gain | none (DSP) | none | 0 |
+| DeepFilterNet3 | gain + complex filter | CNN + GRU | none | 2.1M |
+| Demucs | clean waveform | CNN + LSTM | none | 33.5M |
+| ClearVoice (MossFormer2) | mask | attention + recurrent | none | 55M |
+| **RE-USE** | clean spectrum (magnitude + phase) | CNN + Mamba | none at inference | 9.6M |
+| SGMSE+ | regenerated (diffusion) | U-Net, ~30 steps | none, or conditioning | |
+| **Sidon** | regenerated (vocoder) | w2v-BERT 2.0 encoder | backbone | 251M |
+| UniPASE | regenerated (vocoder) | WavLM encoder | backbone | 500M |
 
-Think of them as a very experienced human listener:
-- A diffusion model can ask "does this sound like speech?" at each refinement step → better guidance
-- A transformer denoiser can be *trained* with a loss that says "your output must sound like speech to WavLM" → less over-smoothing
+Silero is not listed: its architecture is not published.
 
-WavLM is the most useful for denoising because its pre-training task was explicitly noise-robust (masked denoising on noisy speech). wav2vec was pre-trained on clean speech, so it is less noise-aware.
+**The SSL point.** SSL is the strongest model of *what speech is*, so it gives the best-sounding output when used as a backbone. But the audio is then written by a vocoder from features, not kept from the input: that is where the voice drift comes from. RE-USE gets its fidelity with no SSL at inference, from a predictive output and better training targets and data (its paper's title). Generative = sounds best, predictive = stays closest.
+
+## Timeline
 
 ```
-Without SSL:  denoiser output ──▶ waveform loss ──▶ "mathematically close" but sounds unnatural
-With SSL:     denoiser output ──▶ WavLM ──▶ feature loss ──▶ "perceptually sounds like speech"
+2018  Wave-U-Net      first end-to-end waveform U-Net
+2020  Demucs          causal waveform enhancement, real time on CPU
+2020  DiffWave        diffusion for audio
+2022  DeepFilterNet   ERB gains + deep filter, real time
+2022  SGMSE+          score-based diffusion enhancement
+2023  DeepFilterNet3  current real-time CPU reference
+2024  MossFormer2     attention, ClearVoice (pip)
+2024  SEMamba         Mamba for speech enhancement
+2025  Sidon           SSL + vocoder restoration, open, fast
+2026  RE-USE          universal, 9.6M, Mamba, best fidelity on URGENT 2025
+2026  UniPASE         WavLM + vocoder universal restoration
 ```
 
----
+## Decision guide
 
-## How quality improved over time
+- **Real time on CPU**: DeepFilterNet3. Silero is smaller but noncommercial and clearly changed the voice on one of our test clips.
+- **Best quality, offline, voice must stay the same** (biometrics, forensics): RE-USE on GPU, ClearVoice on CPU.
+- **Best-sounding output, voice drift acceptable** (TTS data, listening): Sidon.
+- **Telephone band (8 kHz)**: RE-USE with `--bwe`, or Sidon (both output wideband).
+- **No model at all**: spectral Wiener. Deterministic, stationary noise only.
 
-```
-2018  Wave-U-Net         CNN, first end-to-end waveform model
-2020  Demucs             Deeper CNN encoder-decoder, Facebook Research
-2020  DiffWave           First diffusion model for audio
-2021  GaNet              Gated attention, global temporal context
-2022  MANNER             Multi-view transformer for noise erasure
-2022  DeepFilterNet      CNN+Transformer hybrid, < 20 ms, real-time
-2022  SGMSE+             Score-based diffusion, best perceptual quality
-2023  HT-Demucs          Hybrid time+frequency transformer
-2024  ClearerVoice       MossFormer2, SOTA on DNS benchmarks, pip-installable
-~~~~  WavLM + diffusion  Research direction, no turnkey tool yet
-```
+## Ceiling (2026)
 
----
-
-## Practical decision guide
-
-**I need real-time denoising (conferencing, streaming, embedded):**
-→ DeepFilterNet or Silero. DeepFilterNet wins on benchmarks; Silero is smaller and easier to deploy.
-
-**I need the best quality and latency is not a constraint (post-processing, forensics):**
-→ SGMSE+ (via SpeechBrain or the sp-uhh GitHub). Diffusion output sounds most natural.
-
-**I need good quality, pip-installable, no GPU required:**
-→ ClearerVoice-Studio (MossFormer2). Better than DeepFilterNet on most metrics without diffusion overhead.
-
-**I want to understand what's in the audio before denoising (transcription, speaker ID):**
-→ Run WavLM as a feature extractor first; its representations are noise-robust enough to work directly on degraded audio.
-
-**I have no GPU at all and need something that just works:**
-→ Wiener filtering or noisereduce. Deterministic, no models, always produces output.
-
----
-
-## The current SotA ceiling (as of 2025)
-
-The best open-source pipeline is: **WavLM features conditioning SGMSE+** diffusion.
-- WavLM tells the model which words and prosody are present (even through heavy noise)
-- SGMSE+ uses that knowledge to generate — not just filter — the clean speech
-
-This combination does not have a single pip-installable package yet. The individual pieces (WavLM on HuggingFace, SGMSE+ on GitHub) must be wired together manually. ClearerVoice-Studio is the closest turnkey tool to this quality tier without requiring diffusion.
+Generative models (Sidon, UniPASE, WavLM + SGMSE+) give the best predicted MOS. Small universal predictive models (RE-USE) are close on MOS and better on speaker similarity and ASR accuracy, with 25 to 50 times fewer parameters. Details and numbers: [review.md](review.md#5-universal-speech-enhancement-2026).
