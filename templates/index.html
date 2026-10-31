@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Denoiser Explorer</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace;
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 40px;
+            line-height: 1.5;
+        }
+        .container { max-width: 1100px; margin: 0 auto; }
+        h1 { margin-bottom: 24px; color: #38bdf8; font-size: 1.8rem; border-bottom: 1px solid #1e293b; padding-bottom: 12px; }
+
+        /* ── Toolbar: method filter + expand/collapse ─────────────── */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 14px 20px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .toolbar .label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #94a3b8;
+            font-weight: 600;
+            margin-right: 4px;
+        }
+        .toolbar label {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            padding: 5px 12px;
+            border-radius: 6px;
+            border: 1px solid #334155;
+            transition: background 0.15s;
+            user-select: none;
+        }
+        .toolbar label:hover { background: #334155; }
+        .toolbar input[type="checkbox"] { accent-color: #38bdf8; width: 14px; height: 14px; cursor: pointer; }
+        .legend { font-size: 0.75rem; color: #64748b; margin: 0 0 24px 4px; }
+
+        /* ── Groups ─────────────────────────────────────────────── */
+        .group {
+            background: #1e293b;
+            border-radius: 12px;
+            margin-bottom: 28px;
+            border: 1px solid #334155;
+            overflow: hidden;
+        }
+        .group-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 13px 20px;
+            font-weight: 700;
+            color: #7dd3fc;
+            background: #0f172a;
+            border-bottom: 1px solid #334155;
+            font-size: 0.95rem;
+            letter-spacing: 0.03em;
+        }
+
+        /* ── Results table ─────────────────────────────────────── */
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th {
+            text-align: left;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #94a3b8;
+            font-weight: 600;
+            padding: 8px 12px;
+            border-bottom: 1px solid #334155;
+            white-space: nowrap;
+            user-select: none;
+        }
+        th.sortable { cursor: pointer; }
+        th.sortable:hover { color: #e2e8f0; }
+        th.sorted-asc::after { content: " ▲"; }
+        th.sorted-desc::after { content: " ▼"; }
+        td { padding: 7px 12px; border-bottom: 1px solid #172033; white-space: nowrap; }
+        .num { text-align: right; font-variant-numeric: tabular-nums; }
+        /* Podium per metric column: 1st, 2nd, 3rd best value among the methods shown */
+        td.rank1, td.rank2, td.rank3 { color: #4ade80; font-weight: 700; }
+        td.rank1 { background: rgba(74, 222, 128, 0.28) !important; }
+        td.rank2 { background: rgba(74, 222, 128, 0.16) !important; }
+        td.rank3 { background: rgba(74, 222, 128, 0.07) !important; font-weight: 600; }
+        td.na { color: #475569; }
+        tbody.pinned td { background: #19243a; }
+        tr.row { cursor: pointer; }
+        tr.row:hover td { background: #263347; }
+        .info-btn {
+            margin-left: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 3px 12px 3px 4px;
+            border: none;
+            border-radius: 999px;
+            background: rgba(125, 211, 252, 0.12);
+            color: #7dd3fc;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .info-btn:hover, .info-btn.active { background: rgba(125, 211, 252, 0.22); }
+        .info-btn .i {
+            width: 18px;
+            height: 18px;
+            line-height: 18px;
+            border-radius: 50%;
+            background: #7dd3fc;
+            color: #0f172a;
+            font-family: Georgia, serif;
+            font-style: italic;
+            text-align: center;
+        }
+        tbody.native-row { display: none; }
+        tbody.native-row.shown { display: table-row-group; }
+        .native-tag { margin-left: 8px; font-size: 0.7rem; color: #94a3b8; }
+        .help-panel { padding: 14px 20px; background: #0b1628; border-bottom: 1px solid #334155; font-size: 0.8rem; color: #cbd5e1; }
+        .help-panel ul { margin: 0 0 10px 18px; }
+        .help-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; }
+        .help-panel dt { font-weight: 700; color: #7dd3fc; }
+        .header-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+        .header-actions .info-btn { margin-left: 0; }
+        .native-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 3px 12px 3px 4px;
+            border-radius: 999px;
+            background: rgba(125, 211, 252, 0.12);
+            color: #7dd3fc;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0;
+            cursor: pointer;
+            user-select: none;
+        }
+        .native-toggle:hover { background: rgba(125, 211, 252, 0.22); }
+        .native-toggle input { display: none; }
+        .native-toggle .knob { position: relative; width: 28px; height: 18px; border-radius: 999px; background: #334155; transition: background 0.15s; }
+        .native-toggle .knob::after {
+            content: "";
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #94a3b8;
+            transition: left 0.15s, background 0.15s;
+        }
+        .native-toggle input:checked + .knob { background: #7dd3fc; }
+        .native-toggle input:checked + .knob::after { left: 13px; background: #0f172a; }
+        tr.viz-row td { background: #0b1628; padding: 14px 18px 16px; }
+        tr.viz-row .waveform { margin-bottom: 8px; }
+        .scale-switch { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; font-size: 0.7rem; color: #64748b; }
+        .scale-switch .pill { margin-left: 0; }
+
+        /* ── Tags ───────────────────────────────────────────────── */
+        .tag {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            min-width: 110px;
+            text-align: center;
+            background: #475569; color: #f1f5f9;  /* fallback, e.g. chained methods */
+        }
+        .tag-input        { background: #b91c1c; color: #fef2f2; }
+        .tag-reference    { background: #15803d; color: #dcfce7; }
+        .tag-wiener       { background: #6d28d9; color: #ede9fe; }
+        .tag-specsub      { background: #b45309; color: #fef3c7; }
+        .tag-silero       { background: #047857; color: #d1fae5; }
+        .tag-deepfilternet{ background: #0369a1; color: #e0f2fe; }
+        .tag-clearvoice   { background: #0e7490; color: #cffafe; }
+        .tag-sidon        { background: #be185d; color: #fce7f3; }
+        .tag-reuse        { background: #4d7c0f; color: #ecfccb; }
+        .tag-reusebwe     { background: #3f6212; color: #ecfccb; }
+
+        /* ── Buttons ─────────────────────────────────────────────── */
+        .btn {
+            background: #334155;
+            border: 1px solid #475569;
+            color: #e2e8f0;
+            padding: 4px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 600;
+            white-space: nowrap;
+            transition: background 0.15s;
+        }
+        .btn:hover { background: #475569; }
+        .btn.playing { background: #be123c; border-color: #f43f5e; color: white; }
+        .btn-toggle {
+            background: transparent;
+            border: 1px solid #334155;
+            color: #94a3b8;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            line-height: 1;
+            cursor: pointer;
+            transition: color 0.15s, border-color 0.15s;
+        }
+        .btn-toggle:hover { color: #e2e8f0; border-color: #64748b; }
+        .pill {
+            margin-left: 8px;
+            padding: 1px 8px;
+            border-radius: 999px;
+            border: 1px solid #475569;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 0.7rem;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .pill:hover { color: #e2e8f0; border-color: #94a3b8; }
+        .pill.active { background: #38bdf8; border-color: #38bdf8; color: #0f172a; font-weight: 700; }
+
+        /* ── Stop All ───────────────────────────────────────────── */
+        .stop-all {
+            position: fixed;
+            top: 36px;
+            right: 40px;
+            background: #be123c;
+            border: none;
+            color: white;
+            padding: 9px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.85rem;
+            z-index: 100;
+        }
+        .stop-all:hover { background: #f43f5e; }
+    </style>
+</head>
+<body>
+{% set mos = " Predicted mean opinion score, 1 to 5, higher is better. No clean reference needed. Scored at 16 kHz on 10 s segments, averaged." %}
+{% set metrics = [
+    ("dnsmos_ovrl", "OVRL", "DNSMOS P.835 overall quality (Microsoft, DNS challenge). Combines speech and background." ~ mos),
+    ("dnsmos_sig", "SIG", "DNSMOS P.835 speech signal: how clean and undistorted the speech itself sounds, ignoring the background." ~ mos),
+    ("dnsmos_bak", "BAK", "DNSMOS P.835 background: how intrusive the remaining noise is (5 = not noticeable)." ~ mos),
+    ("nisqa", "NISQA", "NISQA overall quality (TU Berlin): CNN + self-attention model trained on crowdsourced ratings." ~ mos)]
+  + ([("utmos", "UTMOS", "UTMOS22 strong (VoiceMOS 2022): naturalness of the speech." ~ mos)] if has_utmos else [])
+  + [("spk", "Spk", "Speaker similarity to the noisy input: cosine of ECAPA-TDNN speaker embeddings (SpeechBrain, VoxCeleb), 1 = same voice. The noisy input is not a clean reference, so a method that removes more noise can score a bit lower. SpeechBrain's same-speaker threshold is 0.25; here the spread between methods matters more than the threshold.")] %}
+{% set ncols = metrics | length + 3 %}
+{% set usage = [
+    "Green = podium per metric column: the top 3 values among the methods shown, darker = better.",
+    "TAG:xxx = external output ({name}_ext-{tag}.wav): a third-party result to compare against, not produced by our tools. Pinned, not ranked.",
+    "All outputs, scores and plots are at the input's sample rate, for a fair comparison.",
+    "Native outputs (a model's own rate, when it differs from the input) are left out by default. \"include native outputs\" (next to this button) adds them as extra rows, with their own scores: not a fair comparison, since a wider band scores higher."] %}
+
+{% macro fmt_params(p) -%}
+    {%- if p is none -%}?{%- elif p == 0 -%}0{%- elif p < 10 -%}{{ '%.1f' % p }}M{%- else -%}{{ '%.0f' % p }}M{%- endif -%}
+{%- endmacro %}
+
+{% macro track(url, label, tag, method, kind, order, p, sr=none) %}
+    {% set s = scores.get(url.split('/')[-1], {}) %}
+    <tbody class="{{ 'pinned' if kind in ('input', 'reference') else 'sortable' }}{{ ' native-row' if kind == 'native' }}"
+           data-method="{{ method }}" data-order="{{ order }}" data-url="{{ url }}"{% if sr %} data-sr="{{ sr }}"{% endif %}
+           data-params="{{ '' if p is none else p }}"
+           {% for key, _, _ in metrics %} data-{{ key }}="{{ s[key] if key in s else '' }}"{% endfor %}>
+        <tr class="row">
+            <td><span class="tag tag-{{ tag }}" title="{{ url.split('/')[-1] }}">{{ label }}</span>
+                {%- if kind == 'native' %}<span class="native-tag">native {{ '%g' % (sr / 1000) }} kHz</span>{% endif %}
+            </td>
+            {% if kind == 'input' %}<td class="num na"></td>
+            {% elif kind == 'reference' %}<td class="num na" title="External output, not produced by our tools">ext</td>
+            {% else %}<td class="num">{{ fmt_params(p) }}</td>{% endif %}
+            {% for key, _, _ in metrics %}
+                {% if key in s %}<td class="num" data-key="{{ key }}">{{ '%.2f' % s[key] }}</td>
+                {% elif key == 'spk' and kind == 'input' %}<td class="num na">ref</td>
+                {% else %}<td class="num na">-</td>{% endif %}
+            {% endfor %}
+            <td><button class="btn play-btn">Play</button><audio preload="none" src="{{ url }}"></audio></td>
+        </tr>
+        <tr class="viz-row" hidden>
+            <td colspan="{{ ncols }}">
+                <div class="waveform"></div>
+                <div class="scale-switch" title="Frequency axis of the spectrogram. Applies to all plots, for a fair comparison">
+                    freq scale
+                    <button class="pill scale-btn active" data-scale="mel">mel</button>
+                    <button class="pill scale-btn" data-scale="linear">linear</button>
+                    <button class="pill scale-btn" data-scale="logarithmic">log</button>
+                </div>
+                <div class="spectrogram"></div>
+            </td>
+        </tr>
+    </tbody>
+{% endmacro %}
+
+<div class="container">
+    <h1>Audio Denoiser Explorer</h1>
+    <button class="stop-all" id="stop-all">Stop All</button>
+
+    <div class="toolbar">
+        <span class="label">Show:</span>
+        {% for method in all_methods %}
+        <label><input type="checkbox" class="method-cb" value="{{ method }}" checked>{{ method | replace("_", "+") }}</label>
+        {% endfor %}
+    </div>
+
+    {% for base, data in audio_groups.items() %}
+    <section class="group" data-sr="{{ data.sr or 8000 }}">
+        <div class="group-header">
+            <button class="btn-toggle group-btn" title="Expand / collapse all plots of this recording">+</button>
+            <span>{{ base }}</span>
+            <span class="legend" style="margin: 0">{{ '%g' % ((data.sr or 8000) / 1000) }} kHz</span>
+            <span class="header-actions">
+                {% if data.native %}
+                <label class="native-toggle" title="Add each model's output at its own rate (when it differs from the input) as extra rows. Off by default: not a fair comparison.">
+                    <input type="checkbox" class="native-cb"><span class="knob"></span>include native outputs
+                </label>
+                {% endif %}
+                <button class="info-btn"><span class="i">i</span>quality metrics</button>
+            </span>
+        </div>
+        <div class="help-panel" hidden>
+            <ul>{% for line in usage %}<li>{{ line }}</li>{% endfor %}</ul>
+            <dl>
+                <dt>Params</dt><dd>Model size in millions of parameters, counted from the weights we run. 0 = classical DSP, ext = external file.</dd>
+                {% for key, name, help in metrics %}<dt>{{ name }}</dt><dd>{{ help }}</dd>{% endfor %}
+            </dl>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th class="sortable" data-key="order" data-dir="asc">Method</th>
+                    <th class="sortable num" data-key="params" data-dir="asc">Params</th>
+                    {% for key, name, help in metrics %}
+                    <th class="sortable num" data-key="{{ key }}" data-dir="desc">{{ name }}</th>
+                    {% endfor %}
+                    <th></th>
+                </tr>
+            </thead>
+            {{ track(data.noisy, "Input", "input", "input", "input", -2, none) }}
+            {% for tag, url in data.external.items() %}{{ track(url, "tag:" ~ tag, "reference", "external", "reference", -1, none) }}{% endfor %}
+            {% for method, url in data.methods.items() %}
+            {{ track(url, method | replace("_", "+"), method, method, "method", loop.index, params[method]) }}
+            {% endfor %}
+            {% for method, nat in data.native.items() %}
+            {{ track(nat.url, method | replace("_", "+"), method, method, "native", 100 + loop.index, params[method], nat.sr) }}
+            {% endfor %}
+        </table>
+    </section>
+    {% endfor %}
+</div>
+
+<script type="module">
+    import WaveSurfer from 'https://unpkg.com/wavesurfer.js@7.12.12/dist/wavesurfer.esm.js'
+    import Spectrogram from 'https://unpkg.com/wavesurfer.js@7.12.12/dist/plugins/spectrogram.esm.js'
+
+    const audios = [...document.querySelectorAll('audio')];
+
+    // ── Playback: one track at a time ───────────────────────────────
+    document.querySelectorAll('tbody').forEach(tb => {
+        const audio = tb.querySelector('audio');
+        const btn = tb.querySelector('.play-btn');
+        if (!audio) return;
+        btn.addEventListener('click', () => audio.paused ? audio.play() : audio.pause());
+        audio.addEventListener('play', () => {
+            audios.forEach(a => { if (a !== audio) a.pause(); });
+            btn.textContent = 'Pause'; btn.classList.add('playing');
+        });
+        const reset = () => { btn.textContent = 'Play'; btn.classList.remove('playing'); };
+        audio.addEventListener('pause', reset);
+        audio.addEventListener('ended', reset);
+    });
+    document.getElementById('stop-all').addEventListener('click', () => audios.forEach(a => a.pause()));
+
+    // ── Plots: built on first open, then only shown / hidden ────────
+    let freqScale = 'mel';  // spectrogram plugin default; same for all plots
+    const trackUrl = tb => tb.dataset.url;
+
+    // WaveSurfer swaps the <audio> src for a blob URL and revokes it on
+    // destroy, so always restore the real file URL after destroying a plot
+    function dropWs(tb) {
+        if (!tb.ws) return;
+        tb.ws.destroy(); tb.ws = null;
+        tb.querySelector('audio').src = trackUrl(tb);
+    }
+
+    function setViz(tb, open) {
+        const row = tb.querySelector('.viz-row');
+        if (!row) return;
+        row.hidden = !open;
+        if (open && !tb.ws) {
+            const audio = tb.querySelector('audio');
+            row.querySelector('.waveform').replaceChildren();
+            row.querySelector('.spectrogram').replaceChildren();
+            tb.ws = WaveSurfer.create({
+                container: row.querySelector('.waveform'),
+                media: audio,
+                url: trackUrl(tb),
+                // Decode at the input's rate (a native row at its own rate), so
+                // every track of a recording is drawn on the same frequency scale
+                sampleRate: Number(tb.dataset.sr || tb.closest('section').dataset.sr),
+                waveColor: '#38bdf8',
+                progressColor: '#0ea5e9',
+                height: 72,
+                plugins: [Spectrogram.create({
+                    container: row.querySelector('.spectrogram'),
+                    labels: true,
+                    height: 140,
+                    fftSize: 1024,
+                    scale: freqScale,
+                    labelsBackground: 'rgba(15,23,42,0.7)',
+                })],
+            });
+        }
+    }
+    const visible = tb => getComputedStyle(tb).display !== 'none';
+
+    // ── Frequency scale: one setting for every plot ─────────────────
+    document.querySelectorAll('.scale-btn').forEach(btn => btn.addEventListener('click', () => {
+        freqScale = btn.dataset.scale;
+        document.querySelectorAll('.scale-btn').forEach(b => b.classList.toggle('active', b.dataset.scale === freqScale));
+        document.querySelectorAll('tbody').forEach(tb => {
+            if (!tb.ws) return;
+            dropWs(tb);                              // rebuilt now if open, else on next open
+            if (!tb.querySelector('.viz-row').hidden) setViz(tb, true);
+        });
+    }));
+
+    // ── Help panel per table ────────────────────────────────────────
+    document.querySelectorAll('.info-btn').forEach(btn => btn.addEventListener('click', () => {
+        const panel = btn.closest('section').querySelector('.help-panel');
+        panel.hidden = !panel.hidden;
+        btn.classList.toggle('active', !panel.hidden);
+    }));
+    function syncGroupBtn(section) {
+        const open = [...section.querySelectorAll('tbody')].some(tb => !tb.querySelector('.viz-row').hidden);
+        section.querySelector('.group-btn').textContent = open ? '−' : '+';
+    }
+
+    // A click on a track row opens / closes its plot (not on its buttons)
+    document.querySelectorAll('tr.row').forEach(row => row.addEventListener('click', e => {
+        if (e.target.closest('button, audio')) return;
+        const tb = row.closest('tbody');
+        setViz(tb, tb.querySelector('.viz-row').hidden);
+        syncGroupBtn(tb.closest('section'));
+    }));
+    document.querySelectorAll('.group-btn').forEach(btn => btn.addEventListener('click', () => {
+        const section = btn.closest('section');
+        const open = btn.textContent === '+';
+        section.querySelectorAll('tbody').forEach(tb => { if (!open || visible(tb)) setViz(tb, open); });
+        syncGroupBtn(section);
+    }));
+
+    // ── Podium per metric column: top 3 values among the methods shown ──
+    // Ties share a rank (ranks are over distinct values).
+    function markBest() {
+        document.querySelectorAll('table').forEach(table => {
+            table.querySelectorAll('td.rank1, td.rank2, td.rank3')
+                .forEach(td => td.classList.remove('rank1', 'rank2', 'rank3'));
+            const shown = [...table.querySelectorAll('tbody.sortable')].filter(visible);
+            table.querySelectorAll('th[data-dir="desc"]').forEach(th => {
+                const cells = shown.map(tb => tb.querySelector(`td[data-key="${th.dataset.key}"]`)).filter(Boolean);
+                const podium = [...new Set(cells.map(td => td.textContent.trim()))]
+                    .sort((a, b) => parseFloat(b) - parseFloat(a)).slice(0, 3);
+                cells.forEach(td => {
+                    const rank = podium.indexOf(td.textContent.trim());
+                    if (rank >= 0) td.classList.add(`rank${rank + 1}`);
+                });
+            });
+        });
+    }
+
+    // ── Sort methods by a column; Input and Reference stay on top ────
+    document.querySelectorAll('th.sortable').forEach(th => th.addEventListener('click', () => {
+        const table = th.closest('table');
+        const key = th.dataset.key;
+        const wasSorted = th.classList.contains('sorted-asc') || th.classList.contains('sorted-desc');
+        const asc = wasSorted ? th.classList.contains('sorted-desc') : th.dataset.dir === 'asc';
+        table.querySelectorAll('th').forEach(h => h.classList.remove('sorted-asc', 'sorted-desc'));
+        th.classList.add(asc ? 'sorted-asc' : 'sorted-desc');
+
+        const val = tb => { const v = parseFloat(tb.dataset[key]); return isNaN(v) ? null : v; };
+        const rows = [...table.querySelectorAll('tbody.sortable')];
+        rows.sort((a, b) => {
+            const x = val(a), y = val(b);
+            if (x === null) return 1;          // missing values always last
+            if (y === null) return -1;
+            return asc ? x - y : y - x;
+        });
+        rows.forEach(tb => table.appendChild(tb));
+    }));
+
+    // ── Filters: methods shown, native rows in or out (out by default) ──
+    function applyFilters() {
+        const hidden = new Set([...document.querySelectorAll('.method-cb')].filter(cb => !cb.checked).map(cb => cb.value));
+        document.querySelectorAll('tbody.sortable').forEach(tb => {
+            tb.style.display = hidden.has(tb.dataset.method) ? 'none' : '';
+            const cb = tb.closest('section').querySelector('.native-cb');
+            if (tb.classList.contains('native-row')) tb.classList.toggle('shown', !!(cb && cb.checked));
+        });
+        markBest();
+    }
+    document.querySelectorAll('.method-cb').forEach(cb => cb.addEventListener('change', applyFilters));
+    document.querySelectorAll('.native-cb').forEach(cb => cb.addEventListener('change', applyFilters));
+    applyFilters();
+</script>
+</body>
+</html>
