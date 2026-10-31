@@ -1,0 +1,18 @@
+[project]
+name = "denoiser-clearvoice"
+version = "0.1.0"
+description = "ClearVoice (MossFormer2_SE_48K) for src/denoise_clearvoice.py"
+requires-python = ">=3.10,<3.11"
+# clearvoice pins numpy<2 and librosa 0.10, so it cannot share the main env
+dependencies = [
+    "clearvoice==0.1.2",
+    "librosa==0.10.2.post1",
+    "numpy==1.26.4",
+    "soundfile",
+    "torch",
+    "torchaudio",
+]
+
+[tool.uv]
+package = false
+python-preference = "only-managed"
