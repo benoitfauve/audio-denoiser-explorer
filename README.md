@@ -32,7 +32,7 @@ uv sync --project envs/clearvoice        # ClearVoice (numpy<2, librosa 0.10), e
 
 ## Run
 
-Recordings go in `static/audio/` (git-ignored): `{name}_noisy.wav` is the input. Third-party results to compare against can be added as `{name}_ext-{tag}.wav` (the older `{name}_denoised.wav` counts as tag `denoised`).
+`examples/` holds two open-licence demo recordings with every method's output, see [examples/README.md](examples/README.md). Your own recordings go in `static/audio/` (git-ignored): `{name}_noisy.wav` is the input. Third-party results to compare against can be added as `{name}_ext-{tag}.wav` (the older `{name}_denoised.wav` counts as tag `denoised`).
 
 ```bash
 uv run python src/denoise_wiener.py static/audio/{name}_noisy.wav   # writes {name}_noisy_wiener.wav, same for each method
@@ -41,11 +41,15 @@ uv run python src/score.py static/audio/                            # writes sta
 uv run python app.py                                                # http://127.0.0.1:8000
 ```
 
+The folder menu has two explorers and one runner. Explore: "App examples" (`examples/`) or "Local folder" (`static/audio/` by default, or any folder picked with Browse). Run: "Upload and denoise" saves a file as `static/audio/uploads/{name}_noisy.{ext}`, runs the denoisers you pick (those that can run on this machine), scores the results and lists the uploads under the form.
+
+The upload has no authentication: keep the default `127.0.0.1` bind.
+
 Scores need no clean reference: DNSMOS P.835, NISQA, and speaker similarity to the noisy input (ECAPA-TDNN). UTMOS is opt-in (`--utmos`, runs code from GitHub through `torch.hub`).
 
 ## How the app works
 
-The file names are the contract, no manifest: at each page load the app scans `static/audio/` and groups files by `{name}`.
+The file names are the contract, no manifest: at each page load the app scans the source folder and groups files by `{name}`.
 
 | File | Shown as |
 |---|---|
@@ -53,7 +57,7 @@ The file names are the contract, no manifest: at each page load the app scans `s
 | `{name}_ext-{tag}.*` | External output, pinned, labelled `TAG:{tag}`, no params, not ranked |
 | `{name}_noisy_{method}.wav` | One row per method (known method names only; `{m1}_{m2}` = m2 run on m1's output) |
 | `{name}_noisy_{method}-native.wav` | The model's own-rate output, hidden unless "include native outputs" is on |
-| `static/audio/scores.json` | Scores per file name, from `src/score.py` |
+| `scores.json` | Scores per file name, from `src/score.py` |
 
 Anything else is ignored. A group without a `_noisy` input is not shown.
 

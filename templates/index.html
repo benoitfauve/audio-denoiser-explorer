@@ -52,6 +52,115 @@
         .toolbar input[type="checkbox"] { accent-color: #38bdf8; width: 14px; height: 14px; cursor: pointer; }
         .legend { font-size: 0.75rem; color: #64748b; margin: 0 0 24px 4px; }
 
+        /* ── Source menu (folder): where the recordings are loaded from ── */
+        .toolbar { position: relative; }
+        .source summary {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            list-style: none;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            padding: 5px 12px;
+            border-radius: 6px;
+            border: 1px solid #475569;
+            color: #7dd3fc;
+            user-select: none;
+        }
+        .source summary::-webkit-details-marker { display: none; }
+        .source summary:hover, .source[open] summary { background: #334155; }
+        .source summary svg { width: 16px; height: 16px; }
+        .source-menu {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            z-index: 50;
+            width: min(460px, 100%);
+            padding: 8px;
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+        .source-menu .menu-title { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; font-weight: 600; padding: 4px 10px 6px; }
+        .source-opt { display: block; padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; color: inherit; text-decoration: none; }
+        a.source-opt:hover { background: #334155; }
+        .source-opt.current { border-color: #38bdf8; }
+        .source-opt .name { display: block; font-weight: 700; font-size: 0.85rem; }
+        .source-opt .why { display: block; font-size: 0.75rem; color: #94a3b8; }
+        .source-opt code { font-size: 0.72rem; color: #cbd5e1; }
+        .menu-title + .menu-title, .source-opt + .menu-title { margin-top: 8px; border-top: 1px solid #334155; padding-top: 10px; }
+        .folder-form {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 20px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            margin-bottom: 12px;
+        }
+        .folder-form .label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; font-weight: 600; }
+        .folder-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem; color: #cbd5e1; }
+
+        /* ── Folder browser ─────────────────────────────────────── */
+        .browser { background: #1e293b; border: 1px solid #38bdf8; border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+        .browser-head { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #334155; }
+        .browser-head input { flex: 1; min-width: 0; background: #0f172a; border: 1px solid #475569; color: #e2e8f0; border-radius: 6px; padding: 5px 10px; font-size: 0.85rem; font-family: monospace; }
+        .btn-open { background: #0369a1; border-color: #38bdf8; }
+        .btn-open:hover { background: #0284c7; }
+        .browser-info { padding: 6px 14px; font-size: 0.75rem; color: #94a3b8; border-bottom: 1px solid #334155; }
+        .browser-info.error { color: #fda4af; }
+        .browser-list { list-style: none; max-height: 320px; overflow-y: auto; }
+        .browser-list li { display: flex; justify-content: space-between; padding: 6px 14px; cursor: pointer; font-size: 0.85rem; border-bottom: 1px solid #172033; }
+        .browser-list li:hover { background: #263347; }
+        .browser-list li .n { font-size: 0.75rem; color: #4ade80; }
+        .browser-list li .n.zero { color: #475569; }
+        .toolbar .sep { width: 1px; align-self: stretch; background: #334155; }
+        .empty { padding: 24px; color: #94a3b8; font-size: 0.9rem; }
+
+        /* ── Upload panel ───────────────────────────────────────── */
+        .upload-panel {
+            padding: 16px 20px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            font-size: 0.85rem;
+            display: grid;
+            gap: 12px;
+        }
+        .upload-panel h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
+        .upload-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+        .drop-zone {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 18px 20px;
+            border: 2px dashed #475569;
+            border-radius: 10px;
+            background: #0f172a;
+            cursor: pointer;
+            transition: border-color 0.15s, background 0.15s;
+        }
+        .drop-zone:hover, .drop-zone.over { border-color: #38bdf8; background: #0b1628; }
+        .drop-zone input { display: none; }
+        .drop-zone svg { width: 28px; height: 28px; color: #7dd3fc; flex: none; }
+        .drop-zone .main { font-weight: 700; color: #e2e8f0; }
+        .drop-zone .sub { font-size: 0.75rem; color: #94a3b8; }
+        .drop-zone.has-file { border-style: solid; border-color: #38bdf8; }
+        .upload-methods { display: flex; flex-wrap: wrap; gap: 8px; }
+        .upload-methods label { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid #334155; border-radius: 6px; cursor: pointer; }
+        .upload-methods label.off { opacity: 0.45; cursor: not-allowed; }
+        .upload-note { color: #94a3b8; font-size: 0.75rem; }
+        .upload-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+        .upload-steps li { padding: 2px 10px; border-radius: 999px; border: 1px solid #475569; font-size: 0.75rem; color: #94a3b8; }
+        .upload-steps li.running { border-color: #38bdf8; color: #38bdf8; }
+        .upload-steps li.done { border-color: #4ade80; color: #4ade80; }
+        .upload-steps li.failed { border-color: #f43f5e; color: #f43f5e; }
+        .upload-msg { color: #fda4af; }
+
         /* ── Groups ─────────────────────────────────────────────── */
         .group {
             background: #1e293b;
@@ -315,15 +424,83 @@
     <h1>Audio Denoiser Explorer</h1>
     <button class="stop-all" id="stop-all">Stop All</button>
 
+    {% set source_names = {"examples": "App examples", "local": "Local folder", "upload": "Upload and denoise"} %}
     <div class="toolbar">
+        <details class="source">
+            <summary title="Where the recordings are loaded from">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                {{ source_names[source] }}
+            </summary>
+            <div class="source-menu">
+                <div class="menu-title">Explore results</div>
+                <a class="source-opt{{ ' current' if source == 'examples' }}" href="?source=examples">
+                    <span class="name">App examples</span>
+                    <span class="why"><code>examples/</code> in the repository</span>
+                </a>
+                <a class="source-opt{{ ' current' if source == 'local' }}" href="?source=local">
+                    <span class="name">Local folder</span>
+                    <span class="why"><code>static/audio/</code> by default, or another folder</span>
+                </a>
+                <div class="menu-title">Run denoisers</div>
+                <a class="source-opt{{ ' current' if source == 'upload' }}" href="?source=upload">
+                    <span class="name">Upload and denoise</span>
+                    <span class="why">Saves to <code>static/audio/uploads/</code></span>
+                </a>
+            </div>
+        </details>
+        {% if audio_groups %}
+        <span class="sep"></span>
         <span class="label">Show:</span>
         {% for method in all_methods %}
         <label><input type="checkbox" class="method-cb" value="{{ method }}" checked>{{ method | replace("_", "+") }}</label>
         {% endfor %}
+        {% endif %}
     </div>
 
+    {% if source == 'local' %}
+    <div class="folder-form">
+        <span class="label">Folder</span>
+        <code class="folder-path" title="{{ folder_path }}">{{ folder_path }}</code>
+        <button class="btn" type="button" id="browse-btn">Browse</button>
+    </div>
+    <div class="browser" id="browser" hidden>
+        <div class="browser-head">
+            <button class="btn" type="button" id="br-up" title="Parent folder">Up</button>
+            <input type="text" id="br-path" spellcheck="false" title="Type a path and press Enter">
+            <button class="btn btn-open" type="button" id="br-open">Open this folder</button>
+        </div>
+        <div class="browser-info" id="br-info"></div>
+        <ul class="browser-list" id="br-list"></ul>
+    </div>
+    {% endif %}
+
+    {% if source == 'upload' %}
+    <form class="upload-panel" id="upload-panel">
+        <label class="drop-zone" id="drop-zone">
+            <input type="file" name="file" accept=".wav,.flac,.mp3,.m4a">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <span>
+                <span class="main" id="drop-main">Choose a recording or drop it here</span><br>
+                <span class="sub" id="drop-sub">WAV, FLAC, MP3 or M4A, noisy speech</span>
+            </span>
+        </label>
+        <div class="upload-methods" id="upload-methods"></div>
+        <div class="upload-row">
+            <button class="btn" type="submit">Upload and denoise</button>
+            <span class="upload-note">Saved as <code>static/audio/uploads/{file name}_noisy.{ext}</code>, outputs and scores next to it, listed below. Neural models can take minutes on a CPU. Runs one upload at a time.</span>
+        </div>
+        <ol class="upload-steps" id="upload-steps"></ol>
+        <div class="upload-msg" id="upload-msg"></div>
+    </form>
+    {% endif %}
+
+    {% if folder_error %}
+    <div class="group empty">{{ folder_error }}</div>
+    {% elif not audio_groups and source != 'upload' %}
+    <div class="group empty">No recordings in this source. Add <code>{name}_noisy.wav</code> files, see the README.</div>
+    {% endif %}
     {% for base, data in audio_groups.items() %}
-    <section class="group" data-sr="{{ data.sr or 8000 }}">
+    <section class="group" id="{{ base }}" data-sr="{{ data.sr or 8000 }}">
         <div class="group-header">
             <button class="btn-toggle group-btn" title="Expand / collapse all plots of this recording">+</button>
             <span>{{ base }}</span>
@@ -389,6 +566,115 @@
         audio.addEventListener('ended', reset);
     });
     document.getElementById('stop-all').addEventListener('click', () => audios.forEach(a => a.pause()));
+
+    // ── Source menu: close on a click outside it ────────────────────
+    const sourceMenu = document.querySelector('details.source');
+    document.addEventListener('click', e => { if (!sourceMenu.contains(e.target)) sourceMenu.open = false; });
+
+    // ── Folder browser: walk the folders on this machine, open one ──
+    const browser = document.getElementById('browser');
+    if (browser) {
+        const pathEl = document.getElementById('br-path');
+        const info = document.getElementById('br-info');
+        const list = document.getElementById('br-list');
+        let current = null;
+        const plural = n => `${n} recording${n === 1 ? '' : 's'}`;
+        async function load(path) {
+            const res = await fetch(`/browse?path=${encodeURIComponent(path)}`);
+            const d = await res.json();
+            if (!res.ok) { info.textContent = d.detail; info.classList.add('error'); return; }
+            current = d;
+            pathEl.value = d.path;
+            info.classList.remove('error');
+            info.textContent = `${plural(d.recordings)} here, ${d.dirs.length} subfolder${d.dirs.length === 1 ? '' : 's'}`;
+            document.getElementById('br-up').disabled = !d.parent;
+            list.replaceChildren(...d.dirs.map(sub => {
+                const li = document.createElement('li');
+                const name = document.createElement('span');
+                name.textContent = sub.name + '/';
+                const n = document.createElement('span');
+                n.className = 'n' + (sub.recordings ? '' : ' zero');
+                n.textContent = sub.recordings == null ? 'no access' : plural(sub.recordings);
+                li.append(name, n);
+                li.addEventListener('click', () => load(`${d.path}/${sub.name}`));
+                return li;
+            }));
+        }
+        document.getElementById('browse-btn').addEventListener('click', () => {
+            browser.hidden = !browser.hidden;
+            if (!browser.hidden && !current) load(document.querySelector('.folder-path').textContent);
+        });
+        document.getElementById('br-up').addEventListener('click', () => current && current.parent && load(current.parent));
+        pathEl.addEventListener('keydown', e => { if (e.key === 'Enter') load(pathEl.value); });
+        document.getElementById('br-open').addEventListener('click', () => {
+            if (current) location.href = `?source=local&dir=${encodeURIComponent(current.path)}`;
+        });
+    }
+
+    // ── Upload: pick methods, send, follow the job, then show the local folder ──
+    const panel = document.getElementById('upload-panel');
+    if (panel) {
+        const msg = document.getElementById('upload-msg');
+        const stepsEl = document.getElementById('upload-steps');
+        const label = m => m.replace(/_/g, '+');
+        const esc = t => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+        fetch('/methods').then(r => r.json()).then(info => {
+            const box = document.getElementById('upload-methods');
+            for (const [m, why] of Object.entries(info.methods)) {
+                const l = document.createElement('label');
+                l.title = why || '';
+                l.classList.toggle('off', !!why);
+                l.innerHTML = `<input type="checkbox" name="methods" value="${m}" ${why ? 'disabled' : 'checked'}>${label(m)}`;
+                box.appendChild(l);
+            }
+            if (info.scoring) msg.textContent = `No scores: ${info.scoring}`;
+        });
+
+        // File picker: click or drop; the recording is named after the file
+        const zone = document.getElementById('drop-zone');
+        const input = zone.querySelector('input');
+        const picked = () => {
+            const f = input.files[0];
+            zone.classList.toggle('has-file', !!f);
+            if (!f) return;
+            document.getElementById('drop-main').textContent = f.name;
+            document.getElementById('drop-sub').textContent = `${(f.size / 1e6).toFixed(1)} MB, click to change`;
+        };
+        input.addEventListener('change', picked);
+        zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+        zone.addEventListener('drop', e => {
+            e.preventDefault();
+            zone.classList.remove('over');
+            input.files = e.dataTransfer.files;
+            picked();
+        });
+        panel.addEventListener('submit', async e => {
+            e.preventDefault();
+            msg.textContent = '';
+            if (!input.files.length) { msg.textContent = 'Choose a recording first.'; return; }
+            const button = panel.querySelector('button[type="submit"]');
+            button.disabled = true;
+            const res = await fetch('/upload', { method: 'POST', body: new FormData(panel) });
+            const job = await res.json();
+            if (!res.ok) { msg.textContent = typeof job.detail === 'string' ? job.detail : JSON.stringify(job.detail); button.disabled = false; return; }
+            const showResult = () => { location.hash = job.name; location.reload(); };
+            while (true) {
+                const j = await (await fetch(`/jobs/${job.id}`)).json();
+                stepsEl.innerHTML = j.steps.map(s =>
+                    `<li class="${s.state}">${label(s.label)}${s.seconds != null ? ` ${s.seconds} s` : ''}</li>`).join('');
+                if (j.state === 'done') { showResult(); return; }
+                if (j.state === 'failed') {
+                    msg.innerHTML = j.steps.filter(s => s.error).map(s => esc(`${label(s.label)}: ${s.error.join(' ')}`)).join('<br>')
+                        + '<br><a href="#" id="upload-show" style="color:#7dd3fc">Show the results so far</a>';
+                    document.getElementById('upload-show').addEventListener('click', e => { e.preventDefault(); showResult(); });
+                    button.disabled = false;
+                    return;
+                }
+                await new Promise(r => setTimeout(r, 2000));
+            }
+        });
+    }
 
     // ── Plots: built on first open, then only shown / hidden ────────
     let freqScale = 'mel';  // spectrogram plugin default; same for all plots
