@@ -57,6 +57,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 import soundfile as sf
@@ -74,8 +75,11 @@ EXAMPLES_DIR = BASE_DIR / "examples"
 SCORES = "scores.json"  # in each source folder, written by src/score.py
 # source name: (folder, URL prefix the server mounts it at)
 UPLOAD_DIR = AUDIO_DIR / "uploads"
-SOURCES = {"examples": (EXAMPLES_DIR, "/examples"), "local": (AUDIO_DIR, "/static/audio"),
-           "upload": (UPLOAD_DIR, "/static/audio/uploads")}
+SOURCES = {
+    "examples": (EXAMPLES_DIR, "/examples"),
+    "local": (AUDIO_DIR, "/static/audio"),
+    "upload": (UPLOAD_DIR, "/static/audio/uploads"),
+}
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 AUDIO_EXTS = {".wav", ".mp3", ".m4a", ".flac"}
 NATIVE = "-native"  # {base}_noisy_{method}-native.wav: model output at its own rate
@@ -97,18 +101,42 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 # Denoisers in src/, in display order. A file may also be the output of a
 # chain of them, e.g. specsub run on the wiener output gives
 # {base}_noisy_wiener_specsub.wav, shown as method "wiener_specsub".
-PROCESSORS = ["wiener", "specsub", "silero", "deepfilternet",
-              "clearvoice", "sidon", "reuse", "reusebwe"]
+PROCESSORS = [
+    "wiener",
+    "specsub",
+    "silero",
+    "deepfilternet",
+    "clearvoice",
+    "sidon",
+    "reuse",
+    "reusebwe",
+]
 
 # Upload: denoisers offered, each as a step chain run in order.
-UPLOAD_METHODS = ["wiener", "specsub", "wiener_specsub", "silero", "deepfilternet",
-                  "clearvoice", "sidon", "reuse"]
+UPLOAD_METHODS = [
+    "wiener",
+    "specsub",
+    "wiener_specsub",
+    "silero",
+    "deepfilternet",
+    "clearvoice",
+    "sidon",
+    "reuse",
+]
 CLEARVOICE_PY = BASE_DIR / "envs" / "clearvoice" / ".venv" / "bin" / "python"
 
 # Model size in millions of parameters, counted from the weights we run
 # (Sidon: feature extractor 199M + vocoder 52M).
-PARAMS_M = {"wiener": 0, "specsub": 0, "silero": 13.6, "deepfilternet": 2.14,
-            "clearvoice": 55.3, "sidon": 251, "reuse": 9.6, "reusebwe": 9.6}
+PARAMS_M = {
+    "wiener": 0,
+    "specsub": 0,
+    "silero": 13.6,
+    "deepfilternet": 2.14,
+    "clearvoice": 55.3,
+    "sidon": 251,
+    "reuse": 9.6,
+    "reusebwe": 9.6,
+}
 
 
 def method_sort_key(method: str) -> tuple:
@@ -120,7 +148,8 @@ def method_sort_key(method: str) -> tuple:
 def method_params(method: str) -> float | None:
     """Params of a method or chain (sum of its steps), None if unknown."""
     sizes = [PARAMS_M.get(s) for s in method.split("_")]
-    return None if None in sizes else sum(sizes)
+    known = [s for s in sizes if s is not None]
+    return sum(known) if len(known) == len(sizes) else None
 
 
 def parse_chain(chain: str) -> str | None:
@@ -132,7 +161,7 @@ def parse_chain(chain: str) -> str | None:
 def sample_rate(path: Path) -> int | None:
     try:
         return sf.info(str(path)).samplerate
-    except Exception:  # unreadable or unsupported container
+    except Exception:  # pylint: disable=broad-exception-caught  # any unreadable container
         return None
 
 
@@ -174,11 +203,12 @@ def get_audio_files(folder: Path, prefix: str):
     Groups that have no noisy anchor are discarded (e.g. orphan method files),
     and so are files whose suffix names an unknown method.
     """
-    groups = {}
+    groups: dict[str, dict] = {}
 
     def group(base):
-        return groups.setdefault(base, {"noisy": None, "sr": None, "external": {},
-                                        "native": {}, "methods": {}})
+        return groups.setdefault(
+            base, {"noisy": None, "sr": None, "external": {}, "native": {}, "methods": {}}
+        )
 
     for f in sorted(folder.iterdir()):
         if f.suffix.lower() not in AUDIO_EXTS:
@@ -213,24 +243,23 @@ def get_audio_files(folder: Path, prefix: str):
 def get_scores(folder: Path) -> dict:
     """{filename: {metric: value}} from src/score.py, or {} if not run yet."""
     try:
-        return json.loads((folder / SCORES).read_text())
+        return json.loads((folder / SCORES).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
 
-def page_context(source: str, prefix: str, folder: Path | None = None,
-                 local_dir: str = "") -> dict:
+def page_context(source: str, prefix: str, folder: Path | None = None, local_dir: str = "") -> dict:
     """Template context for one source (folder: overrides the source's folder).
 
-      source        — "examples", "local" or "upload", selected in the folder menu
-      local_dir     — the folder typed in the menu for "local", "" for the default
-      folder_error  — set when that folder does not exist
-      audio_groups  — full grouped structure from get_audio_files()
-      all_methods   — ordered list of method names actually present on disk,
-                      used to build the method-selector checkboxes.
-      params        — {method: params in millions or None}
-      scores        — quality scores per filename (may be empty)
-      has_utmos     — show the UTMOS column only if some file has it
+    source        — "examples", "local" or "upload", selected in the folder menu
+    local_dir     — the folder typed in the menu for "local", "" for the default
+    folder_error  — set when that folder does not exist
+    audio_groups  — full grouped structure from get_audio_files()
+    all_methods   — ordered list of method names actually present on disk,
+                    used to build the method-selector checkboxes.
+    params        — {method: params in millions or None}
+    scores        — quality scores per filename (may be empty)
+    has_utmos     — show the UTMOS column only if some file has it
     """
     folder = folder or SOURCES[source][0]
     found = folder.is_dir()
@@ -252,15 +281,18 @@ def page_context(source: str, prefix: str, folder: Path | None = None,
 
 
 @app.get("/")
-async def read_root(request: Request, source: str = "examples",
-                    local_dir: str = Query("", alias="dir")):
+async def read_root(
+    request: Request, source: str = "examples", local_dir: str = Query("", alias="dir")
+):
     """Render the mode picked in the folder menu: a source's recordings, or the upload form.
 
     For "local", ?dir= picks another folder than static/audio/: absolute, ~, or
     relative to the repository. Its files are served by /folder/.
     """
     if source not in SOURCES:
-        raise HTTPException(status_code=404, detail=f"Unknown source, expected one of {list(SOURCES)}")
+        raise HTTPException(
+            status_code=404, detail=f"Unknown source, expected one of {list(SOURCES)}"
+        )
     folder, prefix = SOURCES[source]
     local_dir = local_dir.strip()
     if source == "local" and local_dir:
@@ -288,8 +320,10 @@ async def browse(path: str = ""):
     if not folder.is_dir():
         raise HTTPException(status_code=404, detail=f"Folder not found: {folder}")
     try:
-        subs = sorted((d for d in folder.iterdir() if d.is_dir() and not d.name.startswith(".")),
-                      key=lambda d: d.name.lower())
+        subs = sorted(
+            (d for d in folder.iterdir() if d.is_dir() and not d.name.startswith(".")),
+            key=lambda d: d.name.lower(),
+        )
         dirs = []
         for d in subs:
             try:
@@ -298,8 +332,12 @@ async def browse(path: str = ""):
                 dirs.append({"name": d.name, "recordings": None})
     except OSError as e:
         raise HTTPException(status_code=403, detail=f"Cannot read {folder}: {e.strerror}") from None
-    return {"path": str(folder), "parent": str(folder.parent) if folder.parent != folder else None,
-            "recordings": count_recordings(folder), "dirs": dirs}
+    return {
+        "path": str(folder),
+        "parent": str(folder.parent) if folder.parent != folder else None,
+        "recordings": count_recordings(folder),
+        "dirs": dirs,
+    }
 
 
 @app.get("/folder/{path:path}")
@@ -336,8 +374,7 @@ def scoring_missing() -> str | None:
 @app.get("/methods")
 async def list_methods():
     """{method: None if it can run here, else the reason}, in UPLOAD_METHODS order."""
-    return {"methods": {m: method_missing(m) for m in UPLOAD_METHODS},
-            "scoring": scoring_missing()}
+    return {"methods": {m: method_missing(m) for m in UPLOAD_METHODS}, "scoring": scoring_missing()}
 
 
 # Upload jobs, kept in memory: {job id: status dict}. One worker, so two jobs
@@ -356,7 +393,7 @@ def clean_name(raw: str) -> str:
     return name
 
 
-def run_step(job: dict, step: dict, cmd: list[str]):
+def run_step(step: dict, cmd: list[str]):
     """Run one command for a job step, record its state, time and error."""
     with jobs_lock:
         step["state"] = "running"
@@ -375,13 +412,20 @@ def run_job(job: dict, noisy: Path):
         job["state"] = "running"
     for step in job["steps"]:
         if step["label"] == "score":
-            cmd = [sys.executable, "-W", "ignore", "src/score.py", str(UPLOAD_DIR), "--only-missing"]
-            run_step(job, step, cmd)
+            cmd = [
+                sys.executable,
+                "-W",
+                "ignore",
+                "src/score.py",
+                str(UPLOAD_DIR),
+                "--only-missing",
+            ]
+            run_step(step, cmd)
             continue
         src = noisy
         for s in step["label"].split("_"):
             py = str(CLEARVOICE_PY) if s == "clearvoice" else sys.executable
-            run_step(job, step, [py, "-W", "ignore", f"src/denoise_{s}.py", str(src)])
+            run_step(step, [py, "-W", "ignore", f"src/denoise_{s}.py", str(src)])
             if step["state"] == "failed":
                 break
             src = src.parent / f"{src.stem}_{s}.wav"
@@ -391,8 +435,7 @@ def run_job(job: dict, noisy: Path):
 
 
 @app.post("/upload")
-async def upload(file: UploadFile = File(...), name: str = Form(""),
-                 methods: list[str] = Form([])):
+async def upload(file: UploadFile = File(...), name: str = Form(""), methods: list[str] = Form([])):
     """Save a recording to static/audio/uploads/{name}_noisy.{ext} and queue its denoising.
 
     The name comes from the form (default: the file's stem) and is reduced to
@@ -401,22 +444,27 @@ async def upload(file: UploadFile = File(...), name: str = Form(""),
     """
     ext = Path(file.filename or "").suffix.lower()
     if ext not in AUDIO_EXTS:
-        raise HTTPException(status_code=400,
-                            detail=f"Expected an audio file ({', '.join(sorted(AUDIO_EXTS))})")
+        raise HTTPException(
+            status_code=400, detail=f"Expected an audio file ({', '.join(sorted(AUDIO_EXTS))})"
+        )
     base = clean_name(name or Path(file.filename or "").stem)
     if any(UPLOAD_DIR.glob(f"{base}_noisy.*")):
-        raise HTTPException(status_code=409, detail=f"{base} already exists in static/audio/uploads/")
+        raise HTTPException(
+            status_code=409, detail=f"{base} already exists in static/audio/uploads/"
+        )
     unknown = [m for m in methods if m not in UPLOAD_METHODS]
     unavailable = [m for m in methods if m in UPLOAD_METHODS and method_missing(m)]
     if unknown or unavailable:
-        raise HTTPException(status_code=400,
-                            detail=f"Cannot run here: {', '.join(unknown + unavailable)}")
+        raise HTTPException(
+            status_code=400, detail=f"Cannot run here: {', '.join(unknown + unavailable)}"
+        )
 
     noisy = UPLOAD_DIR / f"{base}_noisy{ext}"
     with open(noisy, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
     try:
         import librosa  # falls back to audioread for containers soundfile cannot open
+
         librosa.get_duration(path=str(noisy))
     except Exception:  # any decoder error means the file is unusable
         noisy.unlink()
@@ -425,8 +473,12 @@ async def upload(file: UploadFile = File(...), name: str = Form(""),
     steps = [m for m in UPLOAD_METHODS if m in methods]
     if steps and not scoring_missing():
         steps.append("score")
-    job = {"id": uuid.uuid4().hex[:12], "name": base, "state": "queued",
-           "steps": [{"label": s, "state": "pending"} for s in steps]}
+    job: dict[str, Any] = {
+        "id": uuid.uuid4().hex[:12],
+        "name": base,
+        "state": "queued",
+        "steps": [{"label": s, "state": "pending"} for s in steps],
+    }
     with jobs_lock:
         jobs[job["id"]] = job
     worker.submit(run_job, job, noisy)
@@ -445,8 +497,11 @@ if __name__ == "__main__":
     import uvicorn
 
     parser = argparse.ArgumentParser(description="Audio Denoiser Explorer")
-    parser.add_argument("--host", default="127.0.0.1",
-                        help="Bind address (default 127.0.0.1; 0.0.0.0 exposes it on the network)")
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Bind address (default 127.0.0.1; 0.0.0.0 exposes it on the network)",
+    )
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     uvicorn.run(app, host=args.host, port=args.port)

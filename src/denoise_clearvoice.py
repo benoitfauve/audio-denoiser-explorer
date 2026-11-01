@@ -27,8 +27,13 @@ import soundfile as sf
 import torch
 from clearvoice import ClearVoice
 
-from denoise_common import (add_device_arg, pick_device, prepare_out_dir, resolve_inputs,
-                            write_outputs)
+from denoise_common import (
+    add_device_arg,
+    pick_device,
+    prepare_out_dir,
+    resolve_inputs,
+    write_outputs,
+)
 
 MODEL = "MossFormer2_SE_48K"
 SR = 48_000

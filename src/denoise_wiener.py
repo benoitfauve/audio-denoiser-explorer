@@ -36,14 +36,21 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import wiener
 
-from denoise_common import (estimate_noise_psd, output_path, per_channel,
-                            prepare_out_dir, resolve_inputs, stft_params)
+from denoise_common import (
+    estimate_noise_psd,
+    output_path,
+    per_channel,
+    prepare_out_dir,
+    resolve_inputs,
+    stft_params,
+)
 
 EPS = 1e-12
 
 
-def _spectral_wiener_channel(x: np.ndarray, sr: int, noise_dur: float,
-                             dd_alpha: float, gain_floor: float) -> np.ndarray:
+def _spectral_wiener_channel(
+    x: np.ndarray, sr: int, noise_dur: float, dd_alpha: float, gain_floor: float
+) -> np.ndarray:
     n_fft, hop = stft_params(sr)
     noise_psd = estimate_noise_psd(x, sr, noise_dur, n_fft, hop)[:, 0] + EPS
 
@@ -59,7 +66,7 @@ def _spectral_wiener_channel(x: np.ndarray, sr: int, noise_dur: float,
         xi = dd_alpha * prev_clean_snr + (1 - dd_alpha) * np.maximum(gamma[:, t] - 1, 0)
         g = np.maximum(xi / (1 + xi), gain_floor)
         gains[:, t] = g
-        prev_clean_snr = g ** 2 * gamma[:, t]
+        prev_clean_snr = g**2 * gamma[:, t]
 
     return librosa.istft(gains * Y, hop_length=hop, length=len(x)).astype(np.float32)
 
@@ -70,13 +77,15 @@ def _scipy_wiener_channel(x: np.ndarray, sr: int, window_ms: float) -> np.ndarra
 
 
 def process_file(path: Path, out_dir: Path | None, suffix: str, args):
+    """Denoise one file at its own rate, each channel apart, with the --mode filter."""
     audio, sr = librosa.load(path, sr=None, mono=False)
     if audio.ndim == 2:
         audio = audio.T  # (samples, channels)
 
     if args.mode == "spectral":
-        result = per_channel(_spectral_wiener_channel, audio, sr,
-                             args.noise_dur, args.dd_alpha, args.gain_floor)
+        result = per_channel(
+            _spectral_wiener_channel, audio, sr, args.noise_dur, args.dd_alpha, args.gain_floor
+        )
     else:
         result = per_channel(_scipy_wiener_channel, audio, sr, args.window_ms)
 
@@ -91,14 +100,30 @@ def main():
     parser.add_argument("--suffix", default="_wiener")
     parser.add_argument("--out-dir", default=None)
     parser.add_argument("--mode", choices=["spectral", "scipy"], default="spectral")
-    parser.add_argument("--noise-dur", type=float, default=0.5,
-                        help="[spectral] leading noise-only segment, s (default 0.5)")
-    parser.add_argument("--dd-alpha", type=float, default=0.98,
-                        help="[spectral] decision-directed smoothing factor (default 0.98)")
-    parser.add_argument("--gain-floor", type=float, default=0.1,
-                        help="[spectral] minimum per-bin gain (default 0.1, about -20 dB)")
-    parser.add_argument("--window-ms", type=float, default=3.6,
-                        help="[scipy] filter window in ms (default 3.6, i.e. 29 samples at 8 kHz)")
+    parser.add_argument(
+        "--noise-dur",
+        type=float,
+        default=0.5,
+        help="[spectral] leading noise-only segment, s (default 0.5)",
+    )
+    parser.add_argument(
+        "--dd-alpha",
+        type=float,
+        default=0.98,
+        help="[spectral] decision-directed smoothing factor (default 0.98)",
+    )
+    parser.add_argument(
+        "--gain-floor",
+        type=float,
+        default=0.1,
+        help="[spectral] minimum per-bin gain (default 0.1, about -20 dB)",
+    )
+    parser.add_argument(
+        "--window-ms",
+        type=float,
+        default=3.6,
+        help="[scipy] filter window in ms (default 3.6, i.e. 29 samples at 8 kHz)",
+    )
     args = parser.parse_args()
 
     out_dir = prepare_out_dir(args.out_dir)

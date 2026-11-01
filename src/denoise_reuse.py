@@ -36,11 +36,16 @@ import numpy as np
 import torch
 from huggingface_hub import snapshot_download
 
-from denoise_common import (add_device_arg, pick_device, prepare_out_dir, resolve_inputs,
-                            write_outputs)
+from denoise_common import (
+    add_device_arg,
+    pick_device,
+    prepare_out_dir,
+    resolve_inputs,
+    write_outputs,
+)
 
 REPO = "nvidia/NVIDIA-NemotronLabs-RE-USE"
-RECIPE = "recipes/USEMamba_30x1_lr_00002_norm_05_vq_065_nfft_320_hop_40_NRIR_012_pha_0005_com_04_early_001.yaml"
+RECIPE = "recipes/USEMamba_30x1_lr_00002_norm_05_vq_065_nfft_320_hop_40_NRIR_012_pha_0005_com_04_early_001.yaml"  # pylint: disable=line-too-long
 SUPPORTED_SR = {8000, 16000, 22050, 24000, 32000, 44100, 48000}
 
 
@@ -63,8 +68,15 @@ def load_model(device):
 
 
 @torch.no_grad()
-def enhance(x: np.ndarray, sr: int, model, cfg, ops, device,
-            chunk_s: float, hop_frac: float) -> np.ndarray:
+def enhance(
+    x: np.ndarray, sr: int, model, cfg, ops, device, chunk_s: float, hop_frac: float
+) -> np.ndarray:
+    """Denoise a mono signal at its own rate, in overlapping chunks.
+
+    Chunks of chunk_s seconds, hop hop_frac of a chunk, cross-faded with a Hann
+    window. ops is (mag_phase_stft, mag_phase_istft, pad_or_trim_to_match) from
+    the downloaded RE-USE code.
+    """
     mag_phase_stft, mag_phase_istft, pad_or_trim_to_match = ops
     stft = cfg["stft_cfg"]
     compress = cfg["model_cfg"]["compress_factor"]
@@ -84,8 +96,15 @@ def enhance(x: np.ndarray, sr: int, model, cfg, ops, device,
     for i in range(n_chunks):
         sl = slice(i * step, i * step + chunk) if i < n_chunks - 1 else slice(-chunk, None)
         seg = wav[:, sl]
-        mag, pha, _ = mag_phase_stft(seg, n_fft=n_fft, hop_size=hop, win_size=win,
-                                     compress_factor=compress, center=True, addeps=False)
+        mag, pha, _ = mag_phase_stft(
+            seg,
+            n_fft=n_fft,
+            hop_size=hop,
+            win_size=win,
+            compress_factor=compress,
+            center=True,
+            addeps=False,
+        )
         amp_g, pha_g, _ = model(mag, pha)
         # NVIDIA's fix for a "strange sweep artifact": zero frames that are mostly silent
         silent = (torch.expm1(torch.relu(amp_g)) == 0).float().mean(1) > 0.5
@@ -99,14 +118,17 @@ def enhance(x: np.ndarray, sr: int, model, cfg, ops, device,
 
 
 def process_file(path: Path, out_dir: Path | None, suffix: str, model, args, device):
-    x, sr = librosa.load(str(path), sr=None, mono=True)
+    """Denoise one file at its own rate, or at --bwe after resampling (bandwidth extension)."""
+    x, file_sr = librosa.load(str(path), sr=None, mono=True)
+    sr = int(file_sr)
     if args.bwe:
         x = librosa.resample(x, orig_sr=sr, target_sr=args.bwe, res_type="kaiser_best")
         sr = args.bwe
     if sr not in SUPPORTED_SR:
         raise ValueError(f"{path.name}: {sr} Hz not supported, use --bwe or resample")
 
-    y = enhance(x, sr, *model, device, args.chunk_s, args.hop)
+    net, cfg, ops = model
+    y = enhance(x, sr, net, cfg, ops, device, args.chunk_s, args.hop)
 
     print(f"  {path.name} -> {write_outputs(path, out_dir, suffix, y, sr)}")
 
@@ -116,8 +138,12 @@ def main():
     parser.add_argument("source", help="Audio file, folder, or .lst file")
     parser.add_argument("--suffix", default=None)
     parser.add_argument("--out-dir", default=None)
-    parser.add_argument("--bwe", type=int, default=None,
-                        help="Bandwidth extension: resample input to this rate first (e.g. 48000)")
+    parser.add_argument(
+        "--bwe",
+        type=int,
+        default=None,
+        help="Bandwidth extension: resample input to this rate first (e.g. 48000)",
+    )
     parser.add_argument("--chunk-s", type=float, default=5.0)
     parser.add_argument("--hop", type=float, default=0.5)
     add_device_arg(parser, choices=("auto", "cuda"))  # mamba-ssm kernels: CUDA only

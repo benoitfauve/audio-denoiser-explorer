@@ -44,23 +44,23 @@ from scipy.signal import butter, sosfilt
 from denoise_common import add_device_arg, prepare_out_dir, resolve_inputs, write_outputs
 
 REPO = "sarulab-speech/sidon-v0.1"
-SSL_SR = 16_000     # w2v-BERT 2.0 input rate
-OUT_SR = 48_000     # vocoder output rate
-CHUNK_S = 96        # chunk length used by the official demo
-HOP_OUT = 960       # vocoder samples per feature frame (20 ms at 48 kHz)
+SSL_SR = 16_000  # w2v-BERT 2.0 input rate
+OUT_SR = 48_000  # vocoder output rate
+CHUNK_S = 96  # chunk length used by the official demo
+HOP_OUT = 960  # vocoder samples per feature frame (20 ms at 48 kHz)
 FE_CACHE = Path.home() / ".cache/denoiser/sidon_feature_extractor.safetensors"
 
 
 def export(name: str, dev: str):
     """Published TorchScript export; the CPU one also serves MPS."""
     variant = "cuda" if dev == "cuda" else "cpu"
-    return torch.jit.load(hf_hub_download(REPO, f"{name}_{variant}.pt"),
-                          map_location=dev).eval()
+    return torch.jit.load(hf_hub_download(REPO, f"{name}_{variant}.pt"), map_location=dev).eval()
 
 
 def base_encoder():
     return transformers.Wav2Vec2BertModel.from_pretrained(
-        "facebook/w2v-bert-2.0", num_hidden_layers=8, layerdrop=0.0)
+        "facebook/w2v-bert-2.0", num_hidden_layers=8, layerdrop=0.0
+    )
 
 
 def rebuild_feature_extractor() -> torch.nn.Module:
@@ -75,21 +75,28 @@ def rebuild_feature_extractor() -> torch.nn.Module:
 
     print("Rebuilding the Sidon feature extractor for MPS (once)...")
     ts = export("feature_extractor", "cpu")
-    consts = [n.t("value").float() for n in ts.inlined_graph.nodes()
-              if n.kind() == "prim::Constant" and n.output().type().kind() == "TensorType"]
+    consts = [
+        n.t("value").float()
+        for n in ts.inlined_graph.nodes()
+        if n.kind() == "prim::Constant" and n.output().type().kind() == "TensorType"
+    ]
     model = PeftModel.from_pretrained(base_encoder(), "sarulab-speech/sidon_raw_weight")
     params = dict(model.named_parameters())
 
     # The 16 trained output_dense biases: for each, the export's 1-D constant
     # closest to the base model's bias, among those not matching another tensor
-    exact = {id(c) for c in consts for p in params.values()
-             if c.shape == p.shape and torch.equal(c, p.detach().float())}
+    exact = {
+        id(c)
+        for c in consts
+        for p in params.values()
+        if c.shape == p.shape and torch.equal(c, p.detach().float())
+    }
     free = [c for c in consts if c.dim() == 1 and id(c) not in exact]
     with torch.no_grad():
         for name, p in params.items():
             if name.endswith("output_dense.base_layer.bias"):
-                best = min((c for c in free if c.shape == p.shape),
-                           key=lambda c: float((c - p).abs().max()))
+                cands = [c for c in free if c.shape == p.shape]
+                best = cands[int(np.argmin([float((c - p).abs().max()) for c in cands]))]
                 p.copy_(best)
                 free = [c for c in free if c is not best]
     fe = model.merge_and_unload().eval()
@@ -124,14 +131,19 @@ def load_model(fe_dev: str, dec_dev: str):
     else:
         fe = export("feature_extractor", fe_dev)
     decoder = export("decoder", dec_dev)
-    preprocessor = transformers.SeamlessM4TFeatureExtractor.from_pretrained(
-        "facebook/w2v-bert-2.0")
+    preprocessor = transformers.SeamlessM4TFeatureExtractor.from_pretrained("facebook/w2v-bert-2.0")
     return fe, decoder, preprocessor
 
 
 @torch.inference_mode()
-def restore(x: np.ndarray, sr: int, fe, decoder, preprocessor,
-            fe_dev: str, dec_dev: str) -> np.ndarray:
+def restore(
+    x: np.ndarray, sr: int, fe, decoder, preprocessor, fe_dev: str, dec_dev: str
+) -> np.ndarray:
+    """Restore a mono signal at any rate; returns OUT_SR audio of the same duration.
+
+    The feature extractor sees 16 kHz audio in CHUNK_S chunks; each chunk's
+    features are decoded with the last frame of the previous chunk as context.
+    """
     target_len = int(OUT_SR / sr * len(x))
     x = 0.9 * x / max(np.abs(x).max(), 1e-8)
     x = sosfilt(butter(2, 50, btype="highpass", fs=sr, output="sos"), x)
@@ -140,7 +152,7 @@ def restore(x: np.ndarray, sr: int, fe, decoder, preprocessor,
 
     restored, cache = [], None
     for start in range(0, len(x16), SSL_SR * CHUNK_S):
-        chunk = np.pad(x16[start:start + SSL_SR * CHUNK_S], (160, 160))
+        chunk = np.pad(x16[start : start + SSL_SR * CHUNK_S], (160, 160))
         inputs = preprocessor(chunk, sampling_rate=SSL_SR, return_tensors="pt")
         feature = fe(inputs["input_features"].to(fe_dev))["last_hidden_state"]
         if cache is not None:
@@ -153,7 +165,7 @@ def restore(x: np.ndarray, sr: int, fe, decoder, preprocessor,
 
 def process_file(path: Path, out_dir: Path | None, suffix: str, model, devices):
     x, sr = librosa.load(str(path), sr=None, mono=True)
-    y = restore(x, sr, *model, *devices)
+    y = restore(x, int(sr), *model, *devices)
 
     print(f"  {path.name} -> {write_outputs(path, out_dir, suffix, y, OUT_SR)}")
 

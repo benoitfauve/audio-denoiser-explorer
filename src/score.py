@@ -57,7 +57,7 @@ ECAPA = "speechbrain/spkrec-ecapa-voxceleb"
 
 def segments(x: np.ndarray) -> list[np.ndarray]:
     seg, min_len = int(SEG_S * SR), int(MIN_SEG_S * SR)
-    out = [x[i:i + seg] for i in range(0, len(x), seg)]
+    out = [x[i : i + seg] for i in range(0, len(x), seg)]
     if len(out) > 1 and len(out[-1]) < min_len:
         out.pop()
     return out
@@ -81,20 +81,26 @@ def noisy_reference(path: Path) -> Path | None:
 
 
 class Scorer:
+    """Loads the scoring models once, then scores files one by one."""
+
     def __init__(self, utmos: bool = False):
         self.utmos = None
         if utmos:
-            self.utmos = torch.hub.load("tarepan/SpeechMOS:v1.2.0", "utmos22_strong",
-                                        trust_repo=True).eval()
+            self.utmos = torch.hub.load(
+                "tarepan/SpeechMOS:v1.2.0", "utmos22_strong", trust_repo=True
+            ).eval()
         self.wavlm_fe = AutoFeatureExtractor.from_pretrained(WAVLM_SV)
         self.wavlm = WavLMForXVector.from_pretrained(WAVLM_SV).eval()
         self.ecapa = EncoderClassifier.from_hparams(
-            source=ECAPA, savedir=str(Path.home() / ".cache/speechbrain/spkrec-ecapa-voxceleb"),
-            run_opts={"device": "cpu"})
+            source=ECAPA,
+            savedir=str(Path.home() / ".cache/speechbrain/spkrec-ecapa-voxceleb"),
+            run_opts={"device": "cpu"},
+        )
         self._emb_cache: dict[tuple[str, Path], np.ndarray] = {}
 
     @torch.inference_mode()
     def mos(self, segs: list[np.ndarray]) -> dict:
+        """DNSMOS (sig, bak, ovrl), NISQA and optional UTMOS, averaged over segments."""
         rows = []
         for s in segs:
             t = torch.from_numpy(s)
@@ -102,8 +108,9 @@ class Scorer:
             nisqa = non_intrusive_speech_quality_assessment(t, SR)
             utmos = self.utmos(t[None, :], SR).squeeze() if self.utmos else np.nan
             # dnsmos: [p808, sig, bak, ovrl]; nisqa: [mos, noi, dis, col, loud]
-            rows.append([float(dns[1]), float(dns[2]), float(dns[3]),
-                         float(nisqa[0]), float(utmos)])
+            rows.append(
+                [float(dns[1]), float(dns[2]), float(dns[3]), float(nisqa[0]), float(utmos)]
+            )
         m = np.mean(rows, axis=0)
         row = {"dnsmos_sig": m[0], "dnsmos_bak": m[1], "dnsmos_ovrl": m[2], "nisqa": m[3]}
         if self.utmos:
@@ -121,7 +128,9 @@ class Scorer:
                 if model == "ecapa":
                     e = self.ecapa.encode_batch(torch.from_numpy(s)[None, :])[0, 0]
                 else:
-                    e = self.wavlm(**self.wavlm_fe(s, sampling_rate=SR, return_tensors="pt")).embeddings[0]
+                    e = self.wavlm(
+                        **self.wavlm_fe(s, sampling_rate=SR, return_tensors="pt")
+                    ).embeddings[0]
                 embs.append(torch.nn.functional.normalize(e, dim=-1).numpy())
             self._emb_cache[(model, path)] = np.mean(embs, axis=0)
         return self._emb_cache[(model, path)]
@@ -131,16 +140,22 @@ class Scorer:
         return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
 
     def score(self, path: Path) -> dict:
+        """All scores of one file, rounded to 3 decimals; speaker similarity vs its noisy input."""
         x = load(path)
         segs = segments(x)
-        row = {"duration_s": len(x) / SR, "native_sr": librosa.get_samplerate(str(path)),
-               **self.mos(segs)}
+        row = {
+            "duration_s": len(x) / SR,
+            "native_sr": librosa.get_samplerate(str(path)),
+            **self.mos(segs),
+        }
         ref = noisy_reference(path)
         if ref is not None:
             row["spk"] = self.similarity("ecapa", path, segs, ref)
             row["spk_wavlm"] = self.similarity("wavlm", path, segs, ref)
-        return {k: round(float(v), 3) if isinstance(v, (float, np.floating)) else v
-                for k, v in row.items()}
+        return {
+            k: round(float(v), 3) if isinstance(v, (float, np.floating)) else v
+            for k, v in row.items()
+        }
 
 
 def load(path: Path) -> np.ndarray:
@@ -151,15 +166,21 @@ def main():
     parser = argparse.ArgumentParser(description="Non-intrusive quality scores")
     parser.add_argument("folder", help="Audio folder, e.g. static/audio/")
     parser.add_argument("--out", default=None, help="Output JSON (default: <folder>/scores.json)")
-    parser.add_argument("--only-missing", action="store_true",
-                        help="Keep existing scores and only score new files")
-    parser.add_argument("--utmos", action="store_true",
-                        help="Also compute UTMOS (loads tarepan/SpeechMOS code via torch.hub)")
+    parser.add_argument(
+        "--only-missing", action="store_true", help="Keep existing scores and only score new files"
+    )
+    parser.add_argument(
+        "--utmos",
+        action="store_true",
+        help="Also compute UTMOS (loads tarepan/SpeechMOS code via torch.hub)",
+    )
     args = parser.parse_args()
 
     folder = Path(args.folder)
     out = Path(args.out) if args.out else folder / "scores.json"
-    scores = json.loads(out.read_text()) if args.only_missing and out.exists() else {}
+    scores = (
+        json.loads(out.read_text(encoding="utf-8")) if args.only_missing and out.exists() else {}
+    )
 
     files = sorted(p for p in folder.iterdir() if p.suffix.lower() in AUDIO_EXTS)
     todo = [p for p in files if p.name not in scores]
@@ -169,9 +190,13 @@ def main():
     for path in todo:
         scores[path.name] = scorer.score(path)
         s = scores[path.name]
-        print(f"  {path.name:45s} OVRL {s['dnsmos_ovrl']:.2f}  NISQA {s['nisqa']:.2f}  "
-              f"UTMOS {s.get('utmos', float('nan')):.2f}  Spk {s.get('spk', float('nan')):.2f}")
-        out.write_text(json.dumps(scores, indent=1, sort_keys=True))  # save as we go
+        print(
+            f"  {path.name:45s} OVRL {s['dnsmos_ovrl']:.2f}  NISQA {s['nisqa']:.2f}  "
+            f"UTMOS {s.get('utmos', float('nan')):.2f}  Spk {s.get('spk', float('nan')):.2f}"
+        )
+        out.write_text(
+            json.dumps(scores, indent=1, sort_keys=True), encoding="utf-8"
+        )  # save as we go
     print(f"[OK] {out}")
 
 

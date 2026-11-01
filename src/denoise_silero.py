@@ -21,11 +21,16 @@ import librosa
 import numpy as np
 import torch
 
-from denoise_common import (add_device_arg, pick_device, prepare_out_dir, resolve_inputs,
-                            write_outputs)
+from denoise_common import (
+    add_device_arg,
+    pick_device,
+    prepare_out_dir,
+    resolve_inputs,
+    write_outputs,
+)
 
-LOAD_SR  = 16_000   # Silero model expects 16 kHz input
-WRITE_SR = 32_000   # Silero model outputs at 32 kHz (2× internal upsampling)
+LOAD_SR = 16_000  # Silero model expects 16 kHz input
+WRITE_SR = 32_000  # Silero model outputs at 32 kHz (2× internal upsampling)
 
 
 def load_model():
@@ -41,6 +46,7 @@ def load_model():
 
 
 def process_file(path: Path, out_dir: Path | None, suffix: str, model, device: str):
+    """Denoise one file at 16 kHz; the model returns 32 kHz, written by write_outputs."""
     # Load with librosa: mono=True, resample to 16 kHz, returns float32 numpy array
     audio_np = librosa.load(str(path), sr=LOAD_SR, mono=True)[0]  # (samples,)
     waveform = torch.from_numpy(audio_np).unsqueeze(0)  # (1, samples)

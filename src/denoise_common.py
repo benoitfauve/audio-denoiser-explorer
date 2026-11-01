@@ -25,22 +25,32 @@ def resolve_inputs(source: str) -> list[Path]:
     if p.is_dir():
         return sorted(f for f in p.iterdir() if f.suffix.lower() in AUDIO_EXTS)
     if p.suffix.lower() == ".lst":
-        return [Path(line.strip()) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return [
+            Path(line.strip())
+            for line in p.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
     return [p]
 
 
 def add_device_arg(parser, choices=("auto", "cpu", "cuda", "mps")):
-    parser.add_argument("--device", choices=choices, default="auto",
-                        help="auto = cuda if available, else mps (Apple GPU) if available, else cpu")
+    parser.add_argument(
+        "--device",
+        choices=choices,
+        default="auto",
+        help="auto = cuda if available, else mps (Apple GPU) if available, else cpu",
+    )
 
 
 def pick_device(choice: str, auto_order=("cuda", "mps", "cpu")) -> str:
     """Resolve --device. auto_order lists what 'auto' may pick for this model."""
     import torch  # only the neural scripts need it
 
-    available = {"cpu": True,
-                 "cuda": torch.cuda.is_available(),
-                 "mps": torch.backends.mps.is_available()}
+    available = {
+        "cpu": True,
+        "cuda": torch.cuda.is_available(),
+        "mps": torch.backends.mps.is_available(),
+    }
     if choice == "auto":
         return next(d for d in auto_order if available[d])
     if not available[choice]:
@@ -62,8 +72,7 @@ def output_path(path: Path, out_dir: Path | None, suffix: str) -> Path:
     return (out_dir or path.parent) / f"{path.stem}{suffix}.wav"
 
 
-def write_outputs(path: Path, out_dir: Path | None, suffix: str,
-                  y: np.ndarray, y_sr: int) -> str:
+def write_outputs(path: Path, out_dir: Path | None, suffix: str, y: np.ndarray, y_sr: int) -> str:
     """Write the result at the input's sample rate, for a fair comparison.
 
     Models that work at another rate (e.g. 48 kHz on an 8 kHz input) also
@@ -93,8 +102,9 @@ def stft_params(sr: int, frame_ms: float = FRAME_MS) -> tuple[int, int]:
     return n_fft, n_fft // 4
 
 
-def estimate_noise_psd(x: np.ndarray, sr: int, noise_dur: float,
-                       n_fft: int, hop: int) -> np.ndarray:
+def estimate_noise_psd(
+    x: np.ndarray, sr: int, noise_dur: float, n_fft: int, hop: int
+) -> np.ndarray:
     """Mean power spectrum of the first noise_dur seconds, shape (freq, 1).
 
     Assumes the leading segment is noise only (no speech).
