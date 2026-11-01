@@ -198,8 +198,7 @@ async def read_root(request: Request):
     present = {m for g in audio_groups.values() for m in g["methods"]}
     all_methods = sorted(present, key=method_sort_key)
     scores = get_scores()
-    return templates.TemplateResponse("index.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "index.html", {
         "audio_groups": audio_groups,
         "all_methods": all_methods,
         "params": {m: method_params(m) for m in all_methods},
