@@ -1,0 +1,40 @@
+[project]
+name = "denoiser"
+version = "0.1.0"
+description = "Run several speech denoisers on the same recordings, score them, and compare them in a web page"
+readme = "README.md"
+requires-python = ">=3.10,<3.11"
+# Base: web app + classical denoisers (Wiener, spectral subtraction)
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "jinja2",
+    "python-multipart",
+    "librosa",
+    "soundfile",
+    "numpy",
+    "scipy",
+]
+
+[project.optional-dependencies]
+# Silero, DeepFilterNet3, Sidon, src/score.py
+ml = [
+    "torch",
+    "torchaudio",
+    "deepfilternet==0.5.6",  # needs the torchaudio shim in src/denoise_deepfilternet.py
+    "omegaconf",             # silero-models hub entry
+    "transformers",
+    "huggingface_hub",
+    "peft",                  # Sidon on MPS: rebuild of the feature extractor
+    "torchmetrics",
+    "onnxruntime",           # DNSMOS
+    "requests",
+    "speechbrain",           # ECAPA-TDNN speaker similarity
+]
+
+# ClearVoice (numpy<2) cannot share this environment: separate uv project in
+# envs/clearvoice. RE-USE (Linux + CUDA) is set up apart, see envs/denoiser-reuse.md.
+
+[tool.uv]
+package = false
+python-preference = "only-managed"  # not the conda / Homebrew interpreters

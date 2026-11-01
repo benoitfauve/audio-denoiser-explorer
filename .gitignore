@@ -3,6 +3,13 @@ __pycache__/
 __pycache__
 *.egg-info/
 build/
+tmp/
+.claude/settings.local.json
+*.pdf
+static/audio/*
+!static/audio/.gitkeep
+checkpoints/
+audio_archive/
 *.aad
 *.al
 *.b64
@@ -65,3 +72,4 @@ ehthumbs.db
 ehthumbs_vista.db
 [Dd]esktop.ini
 $RECYCLE.BIN/
+!examples/*.wav

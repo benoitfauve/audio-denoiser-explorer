@@ -2,6 +2,7 @@
 
 Estimates noise PSD from the first `--noise-dur` seconds of each file
 (assumed to be noise-only / silence), then subtracts it in the STFT domain.
+The STFT window is ~32 ms at any sample rate (see denoise_common.stft_params).
 
 Usage:
     python src/denoise_specsub.py <input>           # single file
@@ -23,48 +24,23 @@ import librosa
 import numpy as np
 import soundfile as sf
 
-AUDIO_EXTS = {".wav", ".flac", ".mp3", ".ogg", ".m4a"}
-
-N_FFT = 2048
-HOP = N_FFT // 4
-
-
-def resolve_inputs(source: str) -> list[Path]:
-    p = Path(source)
-    if p.is_dir():
-        return sorted(f for f in p.iterdir() if f.suffix.lower() in AUDIO_EXTS)
-    if p.suffix.lower() == ".lst":
-        return [Path(line.strip()) for line in p.read_text().splitlines() if line.strip()]
-    return [p]
+from denoise_common import (estimate_noise_psd, output_path, per_channel,
+                            prepare_out_dir, resolve_inputs, stft_params)
 
 
 def _specsub_channel(x: np.ndarray, sr: int, noise_dur: float,
                      alpha: float, beta: float) -> np.ndarray:
-    n_noise = max(1, int(noise_dur * sr))
-    noise_seg = x[:n_noise]
+    n_fft, hop = stft_params(sr)
+    noise_psd = estimate_noise_psd(x, sr, noise_dur, n_fft, hop)
 
-    noise_stft = librosa.stft(noise_seg, n_fft=N_FFT, hop_length=HOP)
-    noise_psd = np.mean(np.abs(noise_stft) ** 2, axis=1, keepdims=True)
-
-    S = librosa.stft(x, n_fft=N_FFT, hop_length=HOP)
+    S = librosa.stft(x, n_fft=n_fft, hop_length=hop)
     mag, phase = np.abs(S), np.angle(S)
 
     # Subtract noise magnitude with over-subtraction; floor at beta * original
     mag_clean = np.maximum(mag - alpha * np.sqrt(noise_psd), beta * mag)
 
     return librosa.istft(mag_clean * np.exp(1j * phase),
-                         hop_length=HOP, length=len(x)).astype(np.float32)
-
-
-def _apply_specsub(audio: np.ndarray, sr: int, noise_dur: float,
-                   alpha: float, beta: float) -> np.ndarray:
-    if audio.ndim == 1:
-        return _specsub_channel(audio, sr, noise_dur, alpha, beta)
-    return np.stack(
-        [_specsub_channel(audio[:, c], sr, noise_dur, alpha, beta)
-         for c in range(audio.shape[1])],
-        axis=1,
-    )
+                         hop_length=hop, length=len(x)).astype(np.float32)
 
 
 def process_file(path: Path, out_dir: Path | None, suffix: str,
@@ -73,9 +49,9 @@ def process_file(path: Path, out_dir: Path | None, suffix: str,
     if audio.ndim == 2:
         audio = audio.T  # (samples, channels)
 
-    result = _apply_specsub(audio, sr, noise_dur, alpha, beta)
+    result = per_channel(_specsub_channel, audio, sr, noise_dur, alpha, beta)
 
-    out_path = (out_dir or path.parent) / f"{path.stem}{suffix}.wav"
+    out_path = output_path(path, out_dir, suffix)
     sf.write(out_path, result, sr)
     print(f"  {path.name} -> {out_path.name}")
 
@@ -88,17 +64,15 @@ def main():
     parser.add_argument("--noise-dur", type=float, default=0.5,
                         help="Duration (s) of leading noise-only segment used for PSD estimation")
     parser.add_argument("--alpha", type=float, default=2.0,
-                        help="Over-subtraction factor — higher removes more noise (default 2.0)")
+                        help="Over-subtraction factor, higher removes more noise (default 2.0)")
     parser.add_argument("--beta", type=float, default=0.01,
-                        help="Spectral floor — prevents musical noise (default 0.01)")
+                        help="Spectral floor, prevents musical noise (default 0.01)")
     args = parser.parse_args()
 
-    out_dir = Path(args.out_dir) if args.out_dir else None
-    if out_dir:
-        out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = prepare_out_dir(args.out_dir)
 
     inputs = resolve_inputs(args.source)
-    print(f"Spectral subtraction — processing {len(inputs)} file(s)...")
+    print(f"Spectral subtraction: processing {len(inputs)} file(s)...")
     for path in inputs:
         process_file(path, out_dir, args.suffix, args.noise_dur, args.alpha, args.beta)
     print("Done.")
