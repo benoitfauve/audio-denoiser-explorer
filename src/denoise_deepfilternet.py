@@ -32,6 +32,7 @@ import torch
 import torchaudio as _ta
 
 if not hasattr(_ta, "info"):
+
     @dataclass
     class _AudioMetaData:
         sample_rate: int
@@ -40,18 +41,18 @@ if not hasattr(_ta, "info"):
         bits_per_sample: int
         encoding: str
 
-    def _ta_info(filepath, **kwargs):
+    def _ta_info(filepath, **_kwargs):
         try:
             info = _sf.info(str(filepath))
             return _AudioMetaData(info.samplerate, info.frames, info.channels, 16, "PCM_S")
-        except Exception:
+        except Exception:  # pylint: disable=broad-exception-caught  # soundfile cannot open it
             sr = _librosa.get_samplerate(str(filepath))
             return _AudioMetaData(sr, 0, 1, 16, "PCM_S")
 
     _ta.info = _ta_info
 
     # Also patch ta.load to use soundfile/librosa — ta.load now requires torchcodec
-    def _ta_load(filepath, **kwargs):
+    def _ta_load(filepath, **_kwargs):
         audio_np, sr = _librosa.load(str(filepath), sr=None, mono=False)
         if audio_np.ndim == 1:
             audio_np = audio_np[None, :]  # (1, T); multi-channel is already (C, T)
@@ -61,8 +62,8 @@ if not hasattr(_ta, "info"):
 
     _backend_mod = types.ModuleType("torchaudio.backend")
     _common_mod = types.ModuleType("torchaudio.backend.common")
-    _common_mod.AudioMetaData = _AudioMetaData
-    _backend_mod.common = _common_mod
+    setattr(_common_mod, "AudioMetaData", _AudioMetaData)
+    setattr(_backend_mod, "common", _common_mod)
     sys.modules.setdefault("torchaudio.backend", _backend_mod)
     sys.modules.setdefault("torchaudio.backend.common", _common_mod)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -71,12 +72,16 @@ import numpy as np
 from df.enhance import enhance, init_df
 from df.io import load_audio
 
-from denoise_common import (add_device_arg, pick_device, prepare_out_dir, resolve_inputs,
-                            write_outputs)
+from denoise_common import (
+    add_device_arg,
+    pick_device,
+    prepare_out_dir,
+    resolve_inputs,
+    write_outputs,
+)
 
 
-def process_file(path: Path, out_dir: Path | None, suffix: str,
-                 model, df_state, atten_lim: float):
+def process_file(path: Path, out_dir: Path | None, suffix: str, model, df_state, atten_lim: float):
     audio, _ = load_audio(str(path), sr=df_state.sr())
 
     with torch.no_grad():
@@ -93,8 +98,12 @@ def main():
     parser.add_argument("source", help="Audio file, folder, or .lst file")
     parser.add_argument("--suffix", default="_deepfilternet")
     parser.add_argument("--out-dir", default=None)
-    parser.add_argument("--atten-lim", type=float, default=100.0,
-                        help="Maximum noise attenuation in dB (default 100 = unlimited)")
+    parser.add_argument(
+        "--atten-lim",
+        type=float,
+        default=100.0,
+        help="Maximum noise attenuation in dB (default 100 = unlimited)",
+    )
     add_device_arg(parser)
     args = parser.parse_args()
 

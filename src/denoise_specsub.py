@@ -24,12 +24,19 @@ import librosa
 import numpy as np
 import soundfile as sf
 
-from denoise_common import (estimate_noise_psd, output_path, per_channel,
-                            prepare_out_dir, resolve_inputs, stft_params)
+from denoise_common import (
+    estimate_noise_psd,
+    output_path,
+    per_channel,
+    prepare_out_dir,
+    resolve_inputs,
+    stft_params,
+)
 
 
-def _specsub_channel(x: np.ndarray, sr: int, noise_dur: float,
-                     alpha: float, beta: float) -> np.ndarray:
+def _specsub_channel(
+    x: np.ndarray, sr: int, noise_dur: float, alpha: float, beta: float
+) -> np.ndarray:
     n_fft, hop = stft_params(sr)
     noise_psd = estimate_noise_psd(x, sr, noise_dur, n_fft, hop)
 
@@ -39,12 +46,14 @@ def _specsub_channel(x: np.ndarray, sr: int, noise_dur: float,
     # Subtract noise magnitude with over-subtraction; floor at beta * original
     mag_clean = np.maximum(mag - alpha * np.sqrt(noise_psd), beta * mag)
 
-    return librosa.istft(mag_clean * np.exp(1j * phase),
-                         hop_length=hop, length=len(x)).astype(np.float32)
+    return librosa.istft(mag_clean * np.exp(1j * phase), hop_length=hop, length=len(x)).astype(
+        np.float32
+    )
 
 
-def process_file(path: Path, out_dir: Path | None, suffix: str,
-                 noise_dur: float, alpha: float, beta: float):
+def process_file(
+    path: Path, out_dir: Path | None, suffix: str, noise_dur: float, alpha: float, beta: float
+):
     audio, sr = librosa.load(path, sr=None, mono=False)
     if audio.ndim == 2:
         audio = audio.T  # (samples, channels)
@@ -61,12 +70,24 @@ def main():
     parser.add_argument("source", help="Audio file, folder, or .lst file")
     parser.add_argument("--suffix", default="_specsub")
     parser.add_argument("--out-dir", default=None)
-    parser.add_argument("--noise-dur", type=float, default=0.5,
-                        help="Duration (s) of leading noise-only segment used for PSD estimation")
-    parser.add_argument("--alpha", type=float, default=2.0,
-                        help="Over-subtraction factor, higher removes more noise (default 2.0)")
-    parser.add_argument("--beta", type=float, default=0.01,
-                        help="Spectral floor, prevents musical noise (default 0.01)")
+    parser.add_argument(
+        "--noise-dur",
+        type=float,
+        default=0.5,
+        help="Duration (s) of leading noise-only segment used for PSD estimation",
+    )
+    parser.add_argument(
+        "--alpha",
+        type=float,
+        default=2.0,
+        help="Over-subtraction factor, higher removes more noise (default 2.0)",
+    )
+    parser.add_argument(
+        "--beta",
+        type=float,
+        default=0.01,
+        help="Spectral floor, prevents musical noise (default 0.01)",
+    )
     args = parser.parse_args()
 
     out_dir = prepare_out_dir(args.out_dir)
