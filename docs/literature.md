@@ -1,6 +1,6 @@
 # Literature
 
-Every paper cited in [review.md](review.md), [neural-denoiser-simple-view.md](neural-denoiser-simple-view.md), [ssl-roles.md](ssl-roles.md) and [deepfilternet-brief.md](deepfilternet-brief.md), plus the models the project runs or plans to run.
+Every paper cited in [review.md](review.md), [neural-denoiser-simple-view.md](neural-denoiser-simple-view.md) and [ssl-roles.md](ssl-roles.md), plus the models the project runs or plans to run.
 
 Papers on arXiv have an open PDF link. The classical DSP papers are IEEE only (DOI link, no open PDF). Titles and IDs were checked against the arXiv and Crossref APIs on 2026-10-30.
 
