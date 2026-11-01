@@ -1,0 +1,208 @@
+{
+ "librispeech-babble_ext-clean.wav": {
+  "dnsmos_bak": 4.066,
+  "dnsmos_ovrl": 3.26,
+  "dnsmos_sig": 3.538,
+  "duration_s": 16.95,
+  "native_sr": 16000,
+  "nisqa": 4.316,
+  "spk": 0.631,
+  "spk_wavlm": 0.903
+ },
+ "librispeech-babble_noisy.wav": {
+  "dnsmos_bak": 1.444,
+  "dnsmos_ovrl": 1.429,
+  "dnsmos_sig": 2.423,
+  "duration_s": 16.95,
+  "native_sr": 16000,
+  "nisqa": 1.216
+ },
+ "librispeech-babble_noisy_clearvoice.wav": {
+  "dnsmos_bak": 3.886,
+  "dnsmos_ovrl": 2.93,
+  "dnsmos_sig": 3.275,
+  "duration_s": 16.95,
+  "native_sr": 16000,
+  "nisqa": 3.254,
+  "spk": 0.623,
+  "spk_wavlm": 0.891
+ },
+ "librispeech-babble_noisy_deepfilternet.wav": {
+  "dnsmos_bak": 2.891,
+  "dnsmos_ovrl": 2.252,
+  "dnsmos_sig": 3.02,
+  "duration_s": 16.95,
+  "native_sr": 16000,
+  "nisqa": 2.091,
+  "spk": 0.619,
+  "spk_wavlm": 0.953
+ },
+ "librispeech-babble_noisy_reuse.wav": {
+  "dnsmos_bak": 3.781,
+  "dnsmos_ovrl": 2.976,
+  "dnsmos_sig": 3.359,
+  "duration_s": 16.95,
+  "native_sr": 16000,
+  "nisqa": 3.957,
+  "spk": 0.674,
+  "spk_wavlm": 0.881
+ },
+ "librispeech-babble_noisy_reusebwe.wav": {
+  "dnsmos_bak": 3.854,
+  "dnsmos_ovrl": 3.075,
+  "dnsmos_sig": 3.444,
+  "duration_s": 16.95,
+  "native_sr": 16000,
+  "nisqa": 4.053,
+  "spk": 0.647,
+  "spk_wavlm": 0.87
+ },
+ "librispeech-babble_noisy_sidon.wav": {
+  "dnsmos_bak": 4.113,
+  "dnsmos_ovrl": 3.446,
+  "dnsmos_sig": 3.71,
+  "duration_s": 16.95,
+  "native_sr": 16000,
+  "nisqa": 3.816,
+  "spk": 0.636,
+  "spk_wavlm": 0.865
+ },
+ "librispeech-babble_noisy_silero.wav": {
+  "dnsmos_bak": 2.292,
+  "dnsmos_ovrl": 1.99,
+  "dnsmos_sig": 3.099,
+  "duration_s": 16.95,
+  "native_sr": 16000,
+  "nisqa": 2.321,
+  "spk": 0.425,
+  "spk_wavlm": 0.706
+ },
+ "librispeech-babble_noisy_specsub.wav": {
+  "dnsmos_bak": 2.123,
+  "dnsmos_ovrl": 1.536,
+  "dnsmos_sig": 2.286,
+  "duration_s": 16.95,
+  "native_sr": 16000,
+  "nisqa": 1.312,
+  "spk": 0.543,
+  "spk_wavlm": 0.931
+ },
+ "librispeech-babble_noisy_wiener.wav": {
+  "dnsmos_bak": 1.917,
+  "dnsmos_ovrl": 1.521,
+  "dnsmos_sig": 2.448,
+  "duration_s": 16.95,
+  "native_sr": 16000,
+  "nisqa": 1.901,
+  "spk": 0.68,
+  "spk_wavlm": 0.954
+ },
+ "librispeech-babble_noisy_wiener_specsub.wav": {
+  "dnsmos_bak": 2.369,
+  "dnsmos_ovrl": 1.59,
+  "dnsmos_sig": 2.277,
+  "duration_s": 16.95,
+  "native_sr": 16000,
+  "nisqa": 1.456,
+  "spk": 0.481,
+  "spk_wavlm": 0.923
+ },
+ "throwitaway-car_noisy.wav": {
+  "dnsmos_bak": 1.157,
+  "dnsmos_ovrl": 1.107,
+  "dnsmos_sig": 1.285,
+  "duration_s": 2.821,
+  "native_sr": 8000,
+  "nisqa": 0.938
+ },
+ "throwitaway-car_noisy_clearvoice.wav": {
+  "dnsmos_bak": 4.036,
+  "dnsmos_ovrl": 2.444,
+  "dnsmos_sig": 2.719,
+  "duration_s": 2.821,
+  "native_sr": 8000,
+  "nisqa": 3.761,
+  "spk": 0.519,
+  "spk_wavlm": 0.623
+ },
+ "throwitaway-car_noisy_deepfilternet.wav": {
+  "dnsmos_bak": 3.871,
+  "dnsmos_ovrl": 2.32,
+  "dnsmos_sig": 2.648,
+  "duration_s": 2.821,
+  "native_sr": 8000,
+  "nisqa": 3.165,
+  "spk": 0.477,
+  "spk_wavlm": 0.642
+ },
+ "throwitaway-car_noisy_reuse.wav": {
+  "dnsmos_bak": 4.158,
+  "dnsmos_ovrl": 3.252,
+  "dnsmos_sig": 3.491,
+  "duration_s": 2.821,
+  "native_sr": 8000,
+  "nisqa": 3.789,
+  "spk": 0.496,
+  "spk_wavlm": 0.614
+ },
+ "throwitaway-car_noisy_reusebwe.wav": {
+  "dnsmos_bak": 4.122,
+  "dnsmos_ovrl": 3.252,
+  "dnsmos_sig": 3.513,
+  "duration_s": 2.821,
+  "native_sr": 8000,
+  "nisqa": 4.015,
+  "spk": 0.485,
+  "spk_wavlm": 0.55
+ },
+ "throwitaway-car_noisy_sidon.wav": {
+  "dnsmos_bak": 4.148,
+  "dnsmos_ovrl": 3.349,
+  "dnsmos_sig": 3.566,
+  "duration_s": 2.821,
+  "native_sr": 8000,
+  "nisqa": 3.856,
+  "spk": 0.501,
+  "spk_wavlm": 0.61
+ },
+ "throwitaway-car_noisy_silero.wav": {
+  "dnsmos_bak": 4.11,
+  "dnsmos_ovrl": 2.795,
+  "dnsmos_sig": 3.028,
+  "duration_s": 2.812,
+  "native_sr": 8000,
+  "nisqa": 3.041,
+  "spk": 0.196,
+  "spk_wavlm": 0.572
+ },
+ "throwitaway-car_noisy_specsub.wav": {
+  "dnsmos_bak": 3.384,
+  "dnsmos_ovrl": 1.54,
+  "dnsmos_sig": 1.703,
+  "duration_s": 2.821,
+  "native_sr": 8000,
+  "nisqa": 1.829,
+  "spk": 0.547,
+  "spk_wavlm": 0.654
+ },
+ "throwitaway-car_noisy_wiener.wav": {
+  "dnsmos_bak": 3.246,
+  "dnsmos_ovrl": 2.307,
+  "dnsmos_sig": 2.841,
+  "duration_s": 2.821,
+  "native_sr": 8000,
+  "nisqa": 2.038,
+  "spk": 0.758,
+  "spk_wavlm": 0.723
+ },
+ "throwitaway-car_noisy_wiener_specsub.wav": {
+  "dnsmos_bak": 3.769,
+  "dnsmos_ovrl": 1.793,
+  "dnsmos_sig": 2.021,
+  "duration_s": 2.821,
+  "native_sr": 8000,
+  "nisqa": 1.994,
+  "spk": 0.53,
+  "spk_wavlm": 0.656
+ }
+}
