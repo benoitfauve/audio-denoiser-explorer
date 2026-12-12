@@ -15,7 +15,7 @@ Two modes:
 
 Usage:
     python src/denoise_wiener.py <input>           # single file
-    python src/denoise_wiener.py <folder/>         # all audio in folder
+    python src/denoise_wiener.py <folder/>         # its recordings, not earlier outputs
     python src/denoise_wiener.py <files.lst>       # paths listed one per line
 
 Options:

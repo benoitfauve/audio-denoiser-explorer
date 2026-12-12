@@ -32,6 +32,8 @@ Usage:
     python src/score.py static/audio/
     python src/score.py static/audio/ --only-missing    # skip files already scored
     python src/score.py static/audio/ --utmos           # add UTMOS (runs torch.hub code)
+    python src/score.py static/audio/ --no-wavlm --skip-native
+                                                        # faster: only the scores the app shows
 """
 
 import argparse
@@ -83,14 +85,16 @@ def noisy_reference(path: Path) -> Path | None:
 class Scorer:
     """Loads the scoring models once, then scores files one by one."""
 
-    def __init__(self, utmos: bool = False):
+    def __init__(self, utmos: bool = False, wavlm: bool = True):
         self.utmos = None
+        self.wavlm: WavLMForXVector | None = None
         if utmos:
             self.utmos = torch.hub.load(
                 "tarepan/SpeechMOS:v1.2.0", "utmos22_strong", trust_repo=True
             ).eval()
-        self.wavlm_fe = AutoFeatureExtractor.from_pretrained(WAVLM_SV)
-        self.wavlm = WavLMForXVector.from_pretrained(WAVLM_SV).eval()
+        if wavlm:  # spk_wavlm: kept in scores.json for comparison, not shown in the app
+            self.wavlm_fe = AutoFeatureExtractor.from_pretrained(WAVLM_SV)
+            self.wavlm = WavLMForXVector.from_pretrained(WAVLM_SV).eval()
         self.ecapa = EncoderClassifier.from_hparams(
             source=ECAPA,
             savedir=str(Path.home() / ".cache/speechbrain/spkrec-ecapa-voxceleb"),
@@ -128,6 +132,7 @@ class Scorer:
                 if model == "ecapa":
                     e = self.ecapa.encode_batch(torch.from_numpy(s)[None, :])[0, 0]
                 else:
+                    assert self.wavlm is not None, "WavLM not loaded (--no-wavlm)"
                     e = self.wavlm(
                         **self.wavlm_fe(s, sampling_rate=SR, return_tensors="pt")
                     ).embeddings[0]
@@ -151,7 +156,8 @@ class Scorer:
         ref = noisy_reference(path)
         if ref is not None:
             row["spk"] = self.similarity("ecapa", path, segs, ref)
-            row["spk_wavlm"] = self.similarity("wavlm", path, segs, ref)
+            if self.wavlm is not None:
+                row["spk_wavlm"] = self.similarity("wavlm", path, segs, ref)
         return {
             k: round(float(v), 3) if isinstance(v, (float, np.floating)) else v
             for k, v in row.items()
@@ -174,6 +180,16 @@ def main():
         action="store_true",
         help="Also compute UTMOS (loads tarepan/SpeechMOS code via torch.hub)",
     )
+    parser.add_argument(
+        "--no-wavlm",
+        action="store_true",
+        help="Skip spk_wavlm (not shown in the app): the WavLM model is not loaded",
+    )
+    parser.add_argument(
+        "--skip-native",
+        action="store_true",
+        help="Skip the *-native.wav files (model output at its own rate, hidden by default)",
+    )
     args = parser.parse_args()
 
     folder = Path(args.folder)
@@ -183,10 +199,12 @@ def main():
     )
 
     files = sorted(p for p in folder.iterdir() if p.suffix.lower() in AUDIO_EXTS)
+    if args.skip_native:
+        files = [p for p in files if not p.stem.endswith("-native")]
     todo = [p for p in files if p.name not in scores]
     print(f"Scoring {len(todo)} file(s) ({len(files) - len(todo)} already scored)...")
 
-    scorer = Scorer(utmos=args.utmos)
+    scorer = Scorer(utmos=args.utmos, wavlm=not args.no_wavlm)
     for path in todo:
         scores[path.name] = scorer.score(path)
         s = scores[path.name]

@@ -19,11 +19,28 @@ AUDIO_EXTS = {".wav", ".flac", ".mp3", ".ogg", ".m4a"}
 FRAME_MS = 32.0
 
 
+# Methods with a script here, plus RE-USE's bandwidth extension
+METHODS = {p.stem.removeprefix("denoise_") for p in Path(__file__).parent.glob("denoise_*.py")}
+METHODS = METHODS - {"common"} | {"reusebwe"}
+
+
+def is_output(path: Path) -> bool:
+    """True for a denoiser's output ({stem}_{method}[-native]) or an external result."""
+    stem = path.stem
+    last = stem.removesuffix("-native").rpartition("_")[2]
+    return last in METHODS or "_ext-" in stem or stem.endswith("_denoised")
+
+
 def resolve_inputs(source: str) -> list[Path]:
-    """Expand a file, a folder, or a .lst file (one path per line) into paths."""
+    """Expand a file, a folder, or a .lst file (one path per line) into paths.
+
+    A folder gives its recordings only: outputs already in it are left out, so
+    methods can be run one after the other on the same folder. To chain two
+    methods, give the output file itself, or a .lst file.
+    """
     p = Path(source)
     if p.is_dir():
-        return sorted(f for f in p.iterdir() if f.suffix.lower() in AUDIO_EXTS)
+        return sorted(f for f in p.iterdir() if f.suffix.lower() in AUDIO_EXTS and not is_output(f))
     if p.suffix.lower() == ".lst":
         return [
             Path(line.strip())

@@ -13,7 +13,7 @@ files over ~30 s (the model was trained on clips under 10 s).
 
 Usage:
     python src/denoise_reuse.py <input>                  # single file
-    python src/denoise_reuse.py <folder/>                # all audio in folder
+    python src/denoise_reuse.py <folder/>                # its recordings, not earlier outputs
     python src/denoise_reuse.py <files.lst>              # paths listed one per line
     python src/denoise_reuse.py <input> --bwe 48000      # bandwidth extension to 48 kHz
 

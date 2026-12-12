@@ -1,75 +1,39 @@
-.env
+# Python and tools
 __pycache__/
-__pycache__
 *.egg-info/
 build/
-tmp/
+dist/
+.venv/
+.mypy_cache/
+.env
+
+# Local tools
 .claude/settings.local.json
-*.pdf
+
+# Local recordings and results (see README: static/audio/ is yours)
 static/audio/*
 !static/audio/.gitkeep
-checkpoints/
 audio_archive/
-*.aad
-*.al
-*.b64
-*.bin
-*.cipher
-*.cipher_modified
-*.combined
-*.csv
-!data/output/tables/whisper_*.csv
-*.data
-*.desc
-*.g729
-*.gmm
-*.hmm
-*.idx
-*.iv
-*.key
-*.lbl
-*.lst
-*.mat
-*.mod
-*.ndx
-*.ogg
-*.onnx
-*.opus
-*.out
-*.pack
-*.prm
+tmp/
+
+# Model weights and downloads
+checkpoints/
 *.pt
-*.raw
-*.raw2
-*.res
-*.s16
-*.sample
-*.tag
-*.trn
-*.ul
-*.vso
+*.onnx
+*.bin
+
+# Audio: only the open-licence examples are tracked
 *.wav
-.DS_Store
-.AppleDouble
-.LSOverride
-.DocumentRevisions-V100
-.fseventsd
-.Spotlight-V100
-.TemporaryItems
-.Trashes
-.VolumeIcon.icns
-.com.apple.timemachine.donotpresent
-.AppleDB
-.AppleDesktop
-.ipynb_checkpoints
-.virtual_documents
-Network Trash Folder
-Temporary Items
-.apdisk
-Thumbs.db
-Thumbs.db:encryptable
-ehthumbs.db
-ehthumbs_vista.db
-[Dd]esktop.ini
-$RECYCLE.BIN/
+*.ogg
+*.opus
+*.raw
 !examples/*.wav
+
+# Input lists, papers
+*.lst
+*.pdf
+
+# OS files
+.DS_Store
+Thumbs.db
+[Dd]esktop.ini

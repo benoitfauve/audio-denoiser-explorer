@@ -5,7 +5,7 @@ Internally operates at 48 kHz — input is resampled automatically.
 
 Usage:
     python src/denoise_deepfilternet.py <input>           # single file
-    python src/denoise_deepfilternet.py <folder/>         # all audio in folder
+    python src/denoise_deepfilternet.py <folder/>         # its recordings, not earlier outputs
     python src/denoise_deepfilternet.py <files.lst>       # paths listed one per line
 
 Options:

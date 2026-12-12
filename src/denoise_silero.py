@@ -5,7 +5,7 @@ Requires 16 kHz mono input — resampling is handled automatically.
 
 Usage:
     python src/denoise_silero.py <input>           # single file
-    python src/denoise_silero.py <folder/>         # all audio in folder
+    python src/denoise_silero.py <folder/>         # its recordings, not earlier outputs
     python src/denoise_silero.py <files.lst>       # paths listed one per line
 
 Options:
