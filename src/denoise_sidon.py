@@ -22,7 +22,7 @@ Env: main, `ml` extra.
 
 Usage:
     python src/denoise_sidon.py <input>           # single file
-    python src/denoise_sidon.py <folder/>         # all audio in folder
+    python src/denoise_sidon.py <folder/>         # its recordings, not earlier outputs
     python src/denoise_sidon.py <files.lst>       # paths listed one per line
 
 Options:

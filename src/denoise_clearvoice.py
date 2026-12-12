@@ -8,7 +8,7 @@ Env: envs/clearvoice (clearvoice pins numpy<2 and librosa 0.10).
 
 Usage:
     python src/denoise_clearvoice.py <input>           # single file
-    python src/denoise_clearvoice.py <folder/>         # all audio in folder
+    python src/denoise_clearvoice.py <folder/>         # its recordings, not earlier outputs
     python src/denoise_clearvoice.py <files.lst>       # paths listed one per line
 
 Options:

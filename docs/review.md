@@ -13,6 +13,35 @@ Three lines define 2026:
 - **Universal predictive models**: one small model for noise, reverb, clipping, bandwidth and codec damage at any rate (NVIDIA RE-USE, Mamba based).
 - **Downstream-aware evaluation**: speaker similarity and ASR accuracy next to MOS, to catch hallucination (URGENT challenge).
 
+## Timeline (1979 to 2026)
+
+Where the methods of this repo (✓) sit in the history of speech enhancement. Non-exhaustive.
+
+| Year | Milestone | Family | Paper |
+|---|---|---|---|
+| 1979 | Spectral subtraction (Boll) ✓ | DSP | [DOI](https://doi.org/10.1109/TASSP.1979.1163209) |
+| 1979 | Over-subtraction factor and spectral floor (Berouti, Schwartz, Makhoul) | DSP | [DOI](https://doi.org/10.1109/ICASSP.1979.1170788) |
+| 1984 | MMSE (minimum mean square error) short-time spectral amplitude estimator, decision-directed a priori SNR (Ephraim, Malah) ✓ (Wiener) | DSP | [DOI](https://doi.org/10.1109/TASSP.1984.1164453) |
+| 1995 | Signal subspace approach (Ephraim, Van Trees) | DSP | [DOI](https://doi.org/10.1109/89.397090) |
+| 2000 | Quantile-based noise estimation (Stahl, Fischer, Bippus) | noise estimation | [DOI](https://doi.org/10.1109/ICASSP.2000.862122) |
+| 2001 | Minimum statistics noise estimation (Martin) | noise estimation | [DOI](https://doi.org/10.1109/89.928915) |
+| 2001, 2002 | Efficient real-time quantile noise estimation, no speech / non-speech detection (Evans, Mason, Fauve; `nc-spec-sub`) | noise estimation | [DOI](https://doi.org/10.1109/ICDSP.2002.1028255) |
+| 2003 | IMCRA, improved minima controlled recursive averaging (Cohen) | noise estimation | [DOI](https://doi.org/10.1109/TSA.2003.811544) |
+| 2014 | Training targets for supervised separation: ideal ratio mask and others (Wang, Narayanan, Wang) | neural, mask | [DOI](https://doi.org/10.1109/TASLP.2014.2352935) |
+| 2015 | DNN regression from noisy to clean log-spectra (Xu, Du, Dai, Lee) | neural, mapping | [DOI](https://doi.org/10.1109/TASLP.2014.2364452) |
+| 2017 | SEGAN, first GAN for speech enhancement (Pascual, Bonafonte, Serrà) | neural, generative | [1703.09452](https://arxiv.org/abs/1703.09452) |
+| 2018 | RNNoise, GRU predicts band gains, DSP around it (Valin) | neural, gain | [1709.08243](https://arxiv.org/abs/1709.08243) |
+| 2020 | Demucs denoiser, causal, real time on CPU (Défossez et al.) | neural, waveform | [2006.12847](https://arxiv.org/abs/2006.12847) |
+| 2020 | First DNS (Deep Noise Suppression) Challenge (Reddy et al.) | benchmark | [2005.13981](https://arxiv.org/abs/2005.13981) |
+| 2022 | DeepFilterNet (Schröter et al.) | neural, gain + deep filter | [2110.05588](https://arxiv.org/abs/2110.05588) |
+| 2022 | SGMSE+, score-based diffusion (Richter et al.) | neural, generative | [2208.05830](https://arxiv.org/abs/2208.05830) |
+| 2023 | DeepFilterNet3 ✓ | neural, gain + deep filter | [2305.08227](https://arxiv.org/abs/2305.08227) |
+| 2024 | MossFormer2, in ClearVoice ✓ | neural, mask | [2312.11825](https://arxiv.org/abs/2312.11825) |
+| 2025 | Sidon ✓ | neural, SSL + vocoder | [2509.17052](https://arxiv.org/abs/2509.17052) |
+| 2026 | NVIDIA RE-USE ✓ | neural, clean spectrum, Mamba | [2603.02641](https://arxiv.org/abs/2603.02641) |
+
+Silero ✓ is not placed: its architecture is not published. From the outside it behaves like a small real-time gain model in the spirit of RNNoise (unverified).
+
 ## 1. Classical
 
 No GPU, deterministic. Both estimate the noise spectrum from a noise-only segment, so both fail when the noise changes.

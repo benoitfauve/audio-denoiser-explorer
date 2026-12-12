@@ -1,5 +1,5 @@
 [project]
-name = "denoiser"
+name = "audio-denoiser-explorer"
 version = "0.1.0"
 description = "Run several speech denoisers on the same recordings, score them, and compare them in a web page"
 readme = "README.md"

@@ -6,7 +6,7 @@ The STFT window is ~32 ms at any sample rate (see denoise_common.stft_params).
 
 Usage:
     python src/denoise_specsub.py <input>           # single file
-    python src/denoise_specsub.py <folder/>         # all audio in folder
+    python src/denoise_specsub.py <folder/>         # its recordings, not earlier outputs
     python src/denoise_specsub.py <files.lst>       # paths listed one per line
 
 Options:

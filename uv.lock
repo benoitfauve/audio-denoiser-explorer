@@ -384,7 +384,7 @@ wheels = [
 ]
 
 [[package]]
-name = "denoiser"
+name = "audio-denoiser-explorer"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
